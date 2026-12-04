@@ -3,6 +3,11 @@
 </p>
 
 <p align="center">
+  <b>Projektende:</b> AetherDPS wird nicht mehr weiterentwickelt und nicht mehr gepflegt. Der Quellcode steht unter GPL-3.0 offen, jeder darf ihn kopieren, ändern und weiterführen (Fork).<br />
+  Die Server (Webseite aetherdps.com, Discord-Bot, Community-Dienst) werden abgeschaltet. Die App selbst läuft lokal weiter; Update-Prüfung und Charakter-Profile nutzen nur GitHub und die offizielle NCSOFT-Schnittstelle.
+</p>
+
+<p align="center">
   <b>Der kostenlose DPS-Meter und Begleiter für AION 2, für die EU-Server gebaut.</b><br />
   Ohne Abo, ohne Konto, ohne Werbung. Deine Kampfdaten bleiben auf deinem PC.
 </p>
@@ -197,7 +202,7 @@ Der Reiter Verbindung zeigt deinen Spiel-Ping als Verlauf mit Lag-Spitzen und ne
 - **Skill- und Item-Bilder** direkt von NCSOFT (assets.playnccdn.com), z. B. in der Kampfanalyse. Jedes Bild wird einmal geladen und dann im Datenordner aufbewahrt; dabei wird nichts von dir gesendet.
 - **Discord-Profil**, nur wenn du es unter Einstellungen → Datenschutz einschaltest: Der Meter sagt dem Discord auf deinem PC (lokal, nicht über das Internet und nicht über uns), was du gerade machst, z. B. „AION 2 · Dungeon: Draupnir“. Discord zeigt das dann wie bei jedem Spiel in deinem Profil. Keine Spieler- oder Charakternamen, keine Kampfdaten; Dungeon- und Bossnamen lassen sich ausblenden.
 
-Der Server dafür ist offen einsehbar im Ordner [`server/`](server/) und speichert keine IP-Adressen. Gegen Spam zählt er je Absender höchstens einen Ping und fünf Berichte pro Tag; dafür merkt er sich bis Tagesende nur einen Hash mit täglich neuem Zufallswert, der danach gelöscht wird.
+Der Server dafür ist abgeschaltet; Zähler und Berichte laufen ins Leere und es werden keine Daten mehr gespeichert.
 
 **Warum warnt Windows beim ersten Start?** Die Datei ist noch nicht digital signiert, das ist in Arbeit. Klick auf „Weitere Informationen“ → „Trotzdem ausführen“.
 
@@ -266,7 +271,7 @@ AetherDPS.App\bin\Debug\net10.0\AetherDPS.exe --replay <mitschnitt.txt> [--speed
 AetherDPS.Cli\bin\Debug\net10.0\aetherdps-cli.exe replay|demo <datei>
 ```
 
-Aufbau und Wartung stehen in [docs/WARTUNG.md](docs/WARTUNG.md), das Protokoll in [docs/PROTOKOLL.md](docs/PROTOKOLL.md). Der kleine Server für Nutzungszahl und Fehlerberichte liegt in [`server/`](server/) (Cloudflare Worker), Nachrichten an alle stehen in [`status.json`](status.json).
+Aufbau und Wartung stehen in [docs/WARTUNG.md](docs/WARTUNG.md), das Protokoll in [docs/PROTOKOLL.md](docs/PROTOKOLL.md). Nachrichten an alle stehen in [`status.json`](status.json).
 
 **Bilder fürs README** (`docs/media/`): `AETHERDPS_README=<ordner>` setzen (optional `AETHERDPS_README_FROM=%LOCALAPPDATA%\AetherDPS` für den eigenen Charakter mit echtem Profil), `dotnet test AetherDPS.UiTests --filter ReadmeMedia`, dann `python tools/readme-media.py <ordner>` (Pillow, ffmpeg).
 

@@ -8,7 +8,7 @@
 | `AionDpsMeter.UI`, `AionDpsMeter.Updater` | Upstream | WPF-Oberfläche von RATmeter. Bleibt **unangetastet** im Repo, damit Merges sauber bleiben, und wird von uns nicht gebaut |
 | `AetherDPS.Engine` | unser Code | Verdrahtung, Ringpuffer, Wiedergabe, deutsche Namen, synthetische Pakete |
 | `AetherDPS.App` | unser Code | Avalonia-Overlay, Texte in `Lang/*.json` |
-| `AetherDPS.Cli` | unser Code | `replay` (Mitschnitt auswerten), `demo` (künstlicher Kampf) |
+| `AetherDPS.Cli` | unser Code | `replay` (Mitschnitt auswerten), `demo` (künstlicher Kampf), `radar` (Bot-Radar ohne Fenster), `fight` (Boss-Replay aus Mitschnitt oder Replay-Datei auswerten), `ops`/`frames` (Pakete eines Opcodes bzw. alle mit Zeit als TSV, für die Forschung) |
 | `AetherDPS.Tests` | unser Code | Tests der gesamten Pipeline |
 
 ## Upstream-Fixes übernehmen (nach jedem AION-2-Patch)
@@ -22,6 +22,8 @@ dotnet build AetherDPS.slnx && dotnet test AetherDPS.Tests
 
 Für `README.md` gilt `merge=ours` (siehe `.gitattributes`). Einmal pro Klon muss dafür dieser Befehl laufen:
 `git config merge.ours.driver true`
+
+Upstreams `global.json` (Testausführer Microsoft.Testing.Platform für `AionDpsMeter.Tests`) übernehmen wir nicht: Unsere Testprojekte laufen mit VSTest, und mit der Datei bricht `dotnet test` im Repo ab. Bei einem Merge also wieder löschen (`git rm global.json`). Upstreams `ci.yml` ersetzen wir durch unsere.
 
 ### Unsere Änderungen an Upstream-Dateien (bei Konflikten beachten)
 
@@ -43,7 +45,7 @@ Für `README.md` gilt `merge=ours` (siehe `.gitattributes`). Einmal pro Klon mus
 
 | `AionDpsMeter.Services/PacketProcessing/Routing/PacketDispatchService.cs` | Property `Observer` (sieht jedes Paket vor dem Gate) | Dungeon-Erkennung (0x3616), Stagger-Leiste (0xE005) |
 | `AionDpsMeter.Services/Services/Session/CombatSessionManager.cs` | Event `RawDamage` + `RaiseRawDamage` | Todes-Rückblick, Stagger-Zuordnung (auch Treffer von Mobs) |
-| `AionDpsMeter.Services/PacketProcessing/Processors/DamagePacketProcessor.cs` | `RaiseRawDamage` nach dem Parsen; Skill-Code 0 nicht mehr verworfen, aber nicht als Spielerschaden gezählt | Mob-Angriffe auf dich |
+| `AionDpsMeter.Services/PacketProcessing/Processors/DamagePacketProcessor.cs` | `RaiseRawDamage` nach dem Parsen; Skill-Code 0 und NPC-/Boss-Skills (1.000.000–9.999.999, ohne Theostones) nicht mehr verworfen, aber nicht als Spielerschaden gezählt (`IsNpcSkill`) | Mob-Angriffe auf dich, Boss-Fähigkeiten im Replay |
 
 So wenig wie möglich in Upstream-Dateien ändern. Lieber in der Engine erweitern.
 
@@ -54,19 +56,6 @@ So wenig wie möglich in Upstream-Dateien ändern. Lieber in der Engine erweiter
 - Pets, Spawnpunkte und Weltkarten aktualisiert `python tools/update-pet-data.py [<commit>]` nach `AetherDPS.Engine/GameData/pets` und `AetherDPS.App/Assets/maps` (Quelle: SkeeveAN/Aion-DPS-Meter, MIT; braucht Pillow). Nach einem großen Patch die neueste Commit-ID dort mitgeben.
 - Fehlt ein Name in der gewählten Sprache, gilt Englisch, zuletzt der Upstream-Name (`GameText`).
 
-## Fehler aus „Problem melden“ bearbeiten
-
-„Problem melden“ und Absturzberichte landen im Worker (`server/`, Cloudflare D1). Ansehen und abhaken unter
-`https://aetherdps-api.pixel6269.workers.dev/admin?key=…` (Schlüssel in `~/.secrets/aetherdps.env`), per API:
-`GET /admin/api/reports?key=…&status=open`, einzeln mit Log `GET /admin/api/reports/<id>?key=…`,
-erledigt `POST /admin/api/reports/<id>/status?key=…` mit `{"status":"closed","note":"…"}`.
-Die Logs darin sind bereinigt (Namen → „Spieler 1“ …, `ReportText.Scrub`).
-
-Für Paket-Probleme braucht es einen Mitschnitt, den der Meter nicht verschickt (enthält Namen):
-1. Der Nutzer schickt `%LOCALAPPDATA%\AetherDPS\Mitschnitte\*.txt` auf anderem Weg (z. B. Discord-DM).
-2. Zum Reproduzieren: `aetherdps-cli replay <datei>` oder die App mit `--replay`.
-3. Den Mitschnitt nach `AetherDPS.Tests/Captures/` legen. Der Test `Echte_Mitschnitte_laufen_fehlerfrei_durch` spielt alle Mitschnitte dort ab.
-   **Der Ordner ist per .gitignore ausgeschlossen**, weil Mitschnitte Spielernamen enthalten. Er wird nie committet.
 
 ## Privat arbeiten, öffentlich freigeben
 
@@ -78,7 +67,7 @@ Seit 17.10.2026 zwei Ablagen:
 | `origin` | `yykk62/AetherDPS` | öffentlich | nur Freigegebenes, Releases, `status.json` |
 
 - Gearbeitet wird auf `main`, gesichert nach `privat`. Keine Tags nach `privat` pushen (die Release-Pipeline startet bei Tags).
-- Der lokale Branch `oeffentlich` folgt `origin/main`. Freigeben: `git switch oeffentlich`, fertige Arbeit per `git merge main` (alles) oder `git cherry-pick <commit>` (einzeln) übernehmen, dann `git push origin oeffentlich:main`. Was erst später kommen soll (z. B. Bezahlfunktionen), bleibt auf eigenen Branches nur in `privat`.
+- Der lokale Branch `oeffentlich` folgt `origin/main`. Freigeben: `git switch oeffentlich`, fertige Arbeit per `git merge main` (alles) oder `git cherry-pick <commit>` (einzeln) übernehmen, dann `git push origin oeffentlich:main`.
 - Öffentlich bleiben müssen `status.json` auf main (die App liest Nachrichten daraus) und die Releases (Update-Prüfung). Eine Nachricht an alle geht deshalb weiter über `origin`.
 - Lizenz: Die App ist GPL-3.0 (Fork von RATmeter). Privat entwickeln ist erlaubt; wer eine veröffentlichte exe bekommt, hat Anspruch auf genau deren Quellcode. Was in einem Release steckt, muss also spätestens mit dem Release in `origin` stehen. Eigener Server-Code ist kein Teil der App und kann künftig privat bleiben (schon Veröffentlichtes bleibt unter der Lizenz, unter der es veröffentlicht wurde).
 
@@ -124,8 +113,36 @@ Vergleich eines Laufs mit früheren (Urteil, Messlatten, Boss-Zeilen) in `ViewMo
 ## Feldbosse
 
 - Daten: `AetherDPS.Engine/GameData/field_bosses.json`, neu bauen mit `python tools/build-field-bosses.py` (Bosse und Koordinaten von SkeeveAN, MIT; Slots nach eigener Regel, Respawn-Minuten selbst gemessen – der Meter lernt sie zusätzlich bei jedem beobachteten Kill). Namen kommen per NPC-Code aus `GameData/<sprache>/npcs.json`.
-- `FieldBosses` liest das Paket 0x9101 (siehe PROTOKOLL.md), Zustand pro Server in `%LOCALAPPDATA%\AetherDPSeldbosse.json` (inkl. Sternen und selbst gemessener Respawn-Dauer).
+- `FieldBosses` liest das Paket 0x9101 (siehe PROTOKOLL.md), Zustand pro Server in `%LOCALAPPDATA%\AetherDPS\feldbosse.json` (inkl. Sternen und selbst gemessener Respawn-Dauer).
 - Eltnen/Morheim sind in der EU noch nicht live; ihre Karten erscheinen erst, wenn der Server sie schickt.
+
+## Bot-Radar (nur Vorschau-Builds)
+
+- Engine: `AetherDPS.Engine/Radar/`. `RadarPackets` liest Bewegung (`0x371A/B/C`), Erscheinen mit Position und Aussehen (`0x3645`) und Skill-Nutzung (`0x3802`, kommt auch ohne laufenden Meter), siehe PROTOKOLL.md. `BotRadar` hängt am `PacketDispatchService.Observer`, ordnet Entities über den `EntityTracker` Namen zu (der Name steht erst nach dem Prozessor dort, deshalb ein Paket später) und vergisst die Zuordnung bei jedem Kartenwechsel (`0x3621`).
+- Bewertung `BotScore`: Verhalten (Route 25, Wegpunkte 20, Anwesenheit 20, Skill-Folge 15) und Hinweise (Name 10, Aussehen 10). „Auffällig“ ab 45 Punkten und zwei harten Merkmalen, „Sehr auffällig“ ab 70 und drei. Schwellen an echten Spielern gemessen (EU-Aufnahme 14.10., live 17.10.): Menschen wiederholen 0 % ihrer Wegstücke, halten 1–8 % am selben Punkt, wiederholen ihre Skill-Folge zu 10–26 %; die Abstände zwischen Skills sind auch bei Menschen gleichmäßig (±0,05–0,15 s, Animationen), deshalb zählt die Folge mehr als der Takt.
+- Identität: nur der Name (`BotRadar.KeyOf`). Den Server rät RATmeter aus zwei passenden Bytes im Paket (`FindServerId`), live oft falsch („anderer Server“ mitten in Verteron); er wird nicht angezeigt. Vorher zählte derselbe Charakter doppelt und „sah aus wie“ sich selbst.
+- Skill-Folge aus Treffern (`0x3804`, `RadarPackets.ParseHit`), nicht aus `0x3802`: Sprint (Shift), Ausweichen und Flügel (V) machen keinen Schaden. Mit `0x3802` kamen Spieler in der Stadt auf 15/15.
+- Gruppen nur in der offenen Welt (nicht in Instanzen) und nur mit festen Punkten, die mindestens 5 m auseinander liegen – eine Gruppe im Dungeon stand sonst an Tür und Boss „gemeinsam“ (gemessen an der Aufnahme vom 14.10.).
+- Umgebung (`Views/RadarSurroundView.cs`, Schalter „Liste | Umgebung“): du in der Mitte auf der Karte, Ringe bis zur Sichtweite, Abtaststrahl (15 fps nur solange sichtbar), Punkte nach Einstufung, Wege der letzten N Minuten für die auffälligsten N (`MeterSettings.RadarTrailMinutes`/`RadarTrailCount`/`RadarAllNames`/`RadarSurround`). Klick auf einen Punkt setzt den Fokus (`RadarViewModel.FocusName`): er mit ganzem Weg, Gruppen-Partner halb, alle anderen fast durchsichtig, darunter eine kurze Begründung; Klick ins Leere, Esc (`ShellViewModel.CloseSheets`) oder × beendet ihn, „Ganze Begründung“ wechselt in die Liste.
+- NCSOFT-Profil (Porträt, Klasse, Kampfkraft, Ausrüstung als Kacheln) im Detail und in der Fokus-Leiste: `RadarViewModel.LoadProfile`, nur bei Klick (Zeile, Punkt, Partner, „Profil laden“), nie bei der automatischen Auswahl; gefragt wird mit dem eigenen Server (`MeterSettings.CharacterServer`), weil RATmeters Server-Nummern nicht die von NCSOFT sind.
+- Eigene Position: der Server schickt die eigene Bewegung nie zurück, nur ab und zu `0x373C` (Skills, Korrekturen); die eigene Entity kommt aus `0x3633`. Ohne Position ist die Mitte geschätzt (Mitte der Spieler).
+- Sichtweite (`BotRadar.SightRadius`): weitester Abstand, in dem ein anderer Spieler bei frischer eigener Position (≤ 3 s) gesehen wurde, zweitgrößter Wert. EU-Aufnahme 14.10.: 116 m; Spieler tauchen meist zwischen 25 und 110 m auf. Weiter schickt das Spiel nichts.
+- Laufweg auf der echten Karte, wenn sie bekannt ist (`PetMap` aus `Pets.Maps`: Verteron, Altgard, Abyss; Kacheln über `PetMapView.Tiles`), dazu die eigene Position (`Pets.Position`). Die Ansicht aktualisiert sich mit eigenem Takt (`RadarView`), unabhängig vom Sekundentakt des Hauptfensters.
+- Gruppen (`BotGroups`, Merkmal „Gruppe“, 15 Punkte): gemeinsame feste Haltepunkte (beide stehen dort mindestens zweimal auf 1 m genau) zählen ab 3, voll bei 6 – auch zu verschiedenen Zeiten (gleiches Skript). „Zusammen unterwegs“ (über 5 Min. näher als 10 m, während einer läuft) zählt allein nicht, Freunde tun das auch; in der Oberfläche gedämpft „mit … unterwegs“, Bot-Gruppen violett. Neu berechnet höchstens alle 10 s.
+- Gespeichert wird nur `radar.json` im Datenordner (Name, Server, Minuten je Tag für 14 Tage, höchste Punktzahl; 30 Tage). Laufwege und Skills bleiben 3 Std. im Speicher. Es geht nichts nach außen.
+- App: `RadarViewModel`/`RadarView` (Daevas → Bot-Radar), Laufweg `Views/RadarPathView.cs`. Sichtbar nur, wenn `UpdateService.PreviewFeed` gesetzt ist (Vorschau-Kanal), sonst ist das Radar aus. Schalter `MeterSettings.BotRadar`.
+- Prüfen ohne Fenster: `aetherdps-cli radar demo` (drei Bots, vier Menschen aus `Testing/RadarDemo.cs`), `radar <mitschnitt.txt>`, `radar live [sekunden]`. Ausgabe mit Pseudonymen, echte Namen nur mit `--namen` (nie weitergeben).
+- Vor einer öffentlichen Freigabe: README und Datenschutzerklärung um `radar.json` ergänzen.
+
+## Boss-Replay (nur Vorschau-Builds)
+
+- Aufnahme `Engine/Replay/ReplayRecorder.cs` (beim Start erzeugt, damit kein Paket fehlt): in Instanzen Bewegung (`0x371A/B/C`, `0x373C`, Wirker-Position aus `0x382A/B`), Skill-Nutzung (`0x3802`), Boss-Leben (`0x8D00`), Stagger (`0xE005`), Treffer über `RawDamage` (Beschwörungen dem Besitzer zugeordnet) und Tode (`EntityTracker.EntityDied`). Beim Verlassen der Instanz (`zone.Changed`) speichert er `Replays/<zeit>_<karte>.json`, wenn es mindestens einen Versuch gab; zusätzlich jede Minute als Zwischenstand (Kopie unter der Sperre, Schreiben im Hintergrund, `Autosave`, CLI aus) und beim Beenden der App (`App.Persist`). Ein Zwischenstand überschreibt nie den Abschluss (`fileGate`). Schalter `Enabled` (App: nur Vorschau), `Always` (CLI).
+- Boss-Fähigkeiten brauchten die Upstream-Änderung in `DamagePacketProcessor` (NPC-Skills nicht mehr verworfen), siehe Tabelle oben.
+- Versuche (`FindAttempts`): je Boss die Treffer zwischen Spielern und Boss; neuer Versuch nach über 20 s Pause oder wenn das Boss-Leben zurückspringt (über 30 % des Maximums und auf mindestens 90 %). Maximum = größerer Wert aus gemeldetem und gesehenem Leben (`MaxHp`), das gemeldete war bei Lakshmi falsch.
+- Auswertung `ReplayAnalysis`: Boss-Seite = alles, was kein Spieler ist und Spieler trifft (in Draupnir kam der tödliche Flächenschaden von einer eigenen Einheit). Flächenschaden = dieselbe Fähigkeit trifft mindestens 2 Spieler in 700 ms. Stagger-Anteil = Abnahme der Leiste, dem Spielertreffer im selben Moment (80 ms) zugeordnet. Fähigkeiten heißen nach ihrem Verhalten (`Abilities`, je Boss nummeriert nach erstem Treffer), weil die Spieldaten-Namen generisch sind („Angriff“): „Wipe-Mechanik“ = trifft bis 8 s nach dem Ende eines verfehlten Staggers und wurde beim Ende gewirkt (±1,5 s) oder trifft mindestens 4× so hart wie der Median (Bakarma: 1800655, gewirkt genau beim Stagger-Ende, Einschlag 3,2 s später mit ~80.000), „Flächenangriff n“ = traf einmal mindestens 2 Spieler in 700 ms, „Einzelangriff n“ sonst. Flächen haben Ort und Radius aus den Getroffenen; die Wipe-Mechanik liegt um den Boss und umfasst alle. Spieler (`PlayerAt`) bleiben ebenso an ihrer letzten Stelle, wenn sie still stehen (vorher verschwanden sie nach 15 s, bis zu 19 % der Kampfzeit). Boss-Position (`BossAt`): das Spiel meldet ihn erst, wenn er sich bewegt – bis dahin gilt die erste Stelle im Versuch, ganz ohne Position die Mitte der Gruppe (gestrichelt).
+- Ansicht Kämpfe → Replays (`ReplayViewModel`, `Views/ReplayCanvas.cs`, `Views/ReplayTimeline.cs`): oben auf der Karte immer die Lebensleiste, Flächen leuchten 2,5 s mit Namen der Getroffenen und bleiben dann gestrichelt stehen, die Wipe-Mechanik wächst vom Wirken bis zum Einschlag mit Countdown; Farben je Fähigkeit (`ReplayPalette`) gleich auf Karte, Zeitleiste und in der Leiste „Fähigkeiten des Bosses“; rechts Ereignisse und Gruppe. Tasten (Fokus in der Ansicht): Leertaste, ←/→ 5 s (Umschalt 1 s), Pos1/Ende. Für Dungeons gibt es keine Kartenkacheln; der Grundriss entsteht aus allen Spielerwegen im Mitschnitt (1-m-Zellen, um 1 m verbreitert, Sprünge über 25 m oder 3 s nicht verbunden).
+- Prüfen: `aetherdps-cli fight <mitschnitt.txt|replay.json> [--namen]`, `ReplayDemo` (ausgedachte Namen) für Tests und Bilder, UI-Test `Kaempfe_Replay` nimmt mit `AETHERDPS_REPLAY=<datei>` eine echte Datei.
+- Replay-Dateien enthalten Namen der Mitspieler: nie committen. Vor einer öffentlichen Freigabe README und Datenschutzerklärung um den Ordner `Replays` ergänzen.
 
 ## Community-Funktionen
 

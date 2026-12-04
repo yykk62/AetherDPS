@@ -27,6 +27,7 @@ public static class GameText
     private static Dictionary<string, string> difficulties = [];
     private static Dictionary<int, string> servers = [];
     private static HashSet<int> openWorldMaps = [];
+    private static HashSet<int> riftMaps = [];
 
     public static string Language { get; private set; } = "de";
     public static int PatchedSkillCount { get; private set; }
@@ -88,6 +89,21 @@ public static class GameText
                     dungeons[id] = (name, p.Value.TryGetProperty("difficulty", out var d) ? d.GetString() : null);
         }
 
+        // Tägliche Dungeons und der Albtraum fehlen in dungeons.json: Namen aus dungeon_categories.json (names, Sprache oder Englisch)
+        var categoriesPath = Path.Combine(dataDir, "dungeon_categories.json");
+        if (System.IO.File.Exists(categoriesPath))
+        {
+            using var doc = JsonDocument.Parse(System.IO.File.ReadAllText(categoriesPath));
+            // Raumzeit-Riss: eigene Instanz-Karten außerhalb der Id-Bereiche (rift)
+            if (doc.RootElement.TryGetProperty("rift", out var rift))
+                riftMaps = rift.EnumerateArray().Select(e => e.GetInt32()).ToHashSet();
+            if (doc.RootElement.TryGetProperty("names", out var daily))
+                foreach (var p in daily.EnumerateObject())
+                    if (int.TryParse(p.Name, out var id) && (p.Value.TryGetProperty(Language, out var n) || p.Value.TryGetProperty("en", out n))
+                        && n.GetString() is { Length: > 0 } name)
+                        dungeons.TryAdd(id, (name, null));
+        }
+
         servers = [];
         var serversPath = Path.Combine(dataDir, "servers.json");
         if (System.IO.File.Exists(serversPath))
@@ -146,8 +162,16 @@ public static class GameText
         return d.Difficulty is { } key && difficulties.TryGetValue(key, out var diff) ? $"{d.Name} ({diff})" : d.Name;
     }
 
-    /// <summary>Instanz-Karten (Dungeons) haben Ids ab 600000, die offene Welt steht in open_world_maps.json.</summary>
-    public static bool IsInstanceMap(int mapId) => mapId is >= 600_000 and < 700_000 && !openWorldMaps.Contains(mapId);
+    /// <summary>
+    /// Instanz-Karten (Dungeons) haben Ids ab 600000, tägliche Dungeons ab 900000 (900001 = Daeva-Bioforschungsbasis),
+    /// der Albtraum 200003 (beides Testläufe 18.10.2026); die offene Welt steht in open_world_maps.json.
+    /// </summary>
+    public static bool IsInstanceMap(int mapId) =>
+        riftMaps.Contains(mapId)
+        || mapId is (>= 200_000 and < 300_000) or (>= 600_000 and < 700_000) or (>= 900_000 and < 1_000_000) && !openWorldMaps.Contains(mapId);
+
+    /// <summary>Raumzeit-Riss (eigene kurze Instanzen, siehe dungeon_categories.json „rift“).</summary>
+    public static bool IsRiftMap(int mapId) => riftMaps.Contains(mapId);
 
     public static string? ServerName(int id) => servers.GetValueOrDefault(id);
 

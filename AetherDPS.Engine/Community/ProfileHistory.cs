@@ -6,6 +6,9 @@ namespace AetherDPS.Engine.Community;
 /// <summary>Ein Messpunkt im Verlauf des eigenen Charakters.</summary>
 public sealed record ProfileSnapshot(DateTime At, int CombatPower, int ItemLevel);
 
+/// <summary>Tageshöchststand: höchste Kampfkraft und Itemstufe eines Tages, <paramref name="At"/> = letzter Abruf des Tages.</summary>
+public sealed record ProfileDay(DateOnly Day, DateTime At, int CombatPower, int ItemLevel);
+
 /// <summary>Ein Ausrüstungsteil für die Karte auf der Startseite (nur das Nötigste).</summary>
 public sealed record ProfileGear(string Slot, string? Icon, string Grade, int Enchant);
 
@@ -50,7 +53,35 @@ public sealed class ProfileHistory
             return state.Characters.TryGetValue(Key(name, serverId), out var c) ? c.Latest : null;
     }
 
-    /// <summary>Profil festhalten. Gleiche Werte innerhalb einer Stunde ergeben keinen neuen Punkt.</summary>
+    /// <summary>
+    /// Tageshöchststände des Charakters, älteste zuerst: je Tag die höchste Kampfkraft und die höchste Itemstufe. Ein
+    /// niedrigerer Wert am selben Tag bleibt als Messpunkt in <see cref="Points"/>, überschreibt den Höchststand aber nicht.
+    /// Fällt die Itemstufe gegenüber dem Vortag unplausibel (siehe <see cref="PlausibleItemLevel"/>), gilt der Vortag weiter.
+    /// </summary>
+    public IReadOnlyList<ProfileDay> Days(string name, int serverId)
+    {
+        lock (gate)
+            return state.Characters.TryGetValue(Key(name, serverId), out var c) ? DaysOf(c.Points) : [];
+    }
+
+    internal static List<ProfileDay> DaysOf(IEnumerable<ProfileSnapshot> points)
+    {
+        var days = new List<ProfileDay>();
+        foreach (var g in points.GroupBy(p => DateOnly.FromDateTime(p.At)).OrderBy(g => g.Key))
+        {
+            int combatPower = g.Max(p => p.CombatPower);
+            int itemLevel = g.Max(p => p.ItemLevel);
+            if (days.LastOrDefault() is { } before)
+                itemLevel = PlausibleItemLevel(itemLevel, combatPower, before.CombatPower, before.ItemLevel);
+            days.Add(new ProfileDay(g.Key, g.Max(p => p.At), combatPower, itemLevel));
+        }
+        return days;
+    }
+
+    /// <summary>
+    /// Profil festhalten. Gleiche Werte innerhalb einer Stunde ergeben keinen neuen Punkt. Die Punkte behalten die Werte
+    /// wie geliefert; <see cref="ProfileLatest"/> trägt Kampfkraft und Itemstufe als Tageshöchststand (<see cref="Days"/>).
+    /// </summary>
     public void Add(ArmoryProfile p, DateTime? at = null)
     {
         var now = at ?? DateTime.Now;
@@ -58,8 +89,6 @@ public sealed class ProfileHistory
         {
             var key = Key(p.Name, p.ServerId);
             if (!state.Characters.TryGetValue(key, out var c)) state.Characters[key] = c = new CharacterState();
-            c.Latest = new ProfileLatest(p.Name, p.Server, p.ClassName, p.ClassId, p.Portrait, p.CombatPower, p.ItemLevel, p.AverageEnchant,
-                p.Equipment.Select(e => new ProfileGear(e.Slot, e.Icon, e.Grade, e.Enchant)).ToList(), now);
             var last = c.Points.LastOrDefault();
             bool same = last is not null && last.CombatPower == p.CombatPower && last.ItemLevel == p.ItemLevel;
             if (!(same && now - last!.At < TimeSpan.FromHours(1)))
@@ -67,6 +96,9 @@ public sealed class ProfileHistory
                 c.Points.Add(new ProfileSnapshot(now, p.CombatPower, p.ItemLevel));
                 if (c.Points.Count > MaxPoints) c.Points.RemoveRange(0, c.Points.Count - MaxPoints);
             }
+            var today = DaysOf(c.Points)[^1];
+            c.Latest = new ProfileLatest(p.Name, p.Server, p.ClassName, p.ClassId, p.Portrait, today.CombatPower, today.ItemLevel, p.AverageEnchant,
+                p.Equipment.Select(e => new ProfileGear(e.Slot, e.Icon, e.Grade, e.Enchant)).ToList(), now);
             Save();
         }
         Changed?.Invoke(this, EventArgs.Empty);
@@ -74,11 +106,26 @@ public sealed class ProfileHistory
 
     private static string Key(string name, int serverId) => $"{serverId}|{name.Trim()}".ToLowerInvariant();
 
+    /// <summary>
+    /// NCSOFT liefert gelegentlich kurz eine falsche Itemstufe (17.10.2026: 953 statt 1359 bei gleicher Kampfkraft, danach
+    /// wieder richtig; 18.10.2026: 992 statt über 1367, obwohl Ausrüstung und Kampfkraft stiegen). Fällt sie um mehr als
+    /// 15 %, ohne dass die Kampfkraft nennenswert sinkt, gilt der vorige Wert weiter.
+    /// </summary>
+    internal static int PlausibleItemLevel(int itemLevel, int combatPower, int beforeCombatPower, int beforeItemLevel) =>
+        itemLevel < beforeItemLevel * 0.85 && combatPower >= beforeCombatPower * 0.98 ? beforeItemLevel : itemLevel;
+
     private State Load()
     {
         try
         {
-            if (File.Exists(file)) return JsonSerializer.Deserialize<State>(File.ReadAllText(file), Json) ?? new State();
+            if (File.Exists(file) && JsonSerializer.Deserialize<State>(File.ReadAllText(file), Json) is { } loaded)
+            {
+                // Ältere Stände trugen in Latest den zuletzt gelieferten Wert, auch einen Ausreißer
+                foreach (var c in loaded.Characters.Values)
+                    if (c.Latest is { } latest && DaysOf(c.Points).LastOrDefault() is { } day)
+                        c.Latest = latest with { CombatPower = day.CombatPower, ItemLevel = day.ItemLevel };
+                return loaded;
+            }
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
         return new State();

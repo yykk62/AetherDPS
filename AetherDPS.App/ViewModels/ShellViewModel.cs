@@ -13,11 +13,14 @@ public sealed partial class ShellViewModel : ObservableObject
 {
     public const int PlaceNow = 0, PlaceFights = 1, PlaceWorld = 2, PlaceDaevas = 3;
     public const int WorldTimers = 0, WorldChecklist = 1, WorldPets = 2;
-    public const int DaevasMe = 0, DaevasParty = 1;
+    public const int DaevasMe = 0, DaevasParty = 1, DaevasRadar = 2;
 
     public HubViewModel Hub { get; }
     public MainViewModel Overlay => Hub.Overlay;
     public NowViewModel Now { get; }
+    public RadarViewModel Radar { get; }
+    public ReplayViewModel Replays { get; }
+    public PvpViewModel Pvp { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNow), nameof(IsFights), nameof(IsWorld), nameof(IsDaevas))]
@@ -28,8 +31,22 @@ public sealed partial class ShellViewModel : ObservableObject
     private int worldSection;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMe), nameof(IsParty))]
+    [NotifyPropertyChangedFor(nameof(IsMe), nameof(IsParty), nameof(IsRadar))]
     private int daevasSection;
+
+    /// <summary>Kämpfe: 0 = Läufe, 1 = Replays, 2 = PvP (beide nur Vorschau).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRuns), nameof(IsReplays), nameof(IsPvp))]
+    private int fightsSection;
+    public bool IsRuns => FightsSection == 0;
+    public bool IsReplays => FightsSection == 1;
+    public bool IsPvp => FightsSection == 2;
+
+    [RelayCommand]
+    private void GoFights(string? section)
+    {
+        if (int.TryParse(section, out var s)) FightsSection = s;
+    }
 
     [ObservableProperty] private bool settingsOpen;
     [ObservableProperty] private bool connectionOpen;
@@ -46,11 +63,15 @@ public sealed partial class ShellViewModel : ObservableObject
     public bool IsPets => WorldSection == WorldPets;
     public bool IsMe => DaevasSection == DaevasMe;
     public bool IsParty => DaevasSection == DaevasParty;
+    public bool IsRadar => DaevasSection == DaevasRadar;
 
-    public ShellViewModel(HubViewModel hub, NowViewModel now)
+    public ShellViewModel(HubViewModel hub, NowViewModel now, RadarViewModel radar, ReplayViewModel replays, PvpViewModel pvp)
     {
+        Pvp = pvp;
         Hub = hub;
         Now = now;
+        Radar = radar;
+        Replays = replays;
         hub.Refreshed += (_, _) => Refresh();
         hub.Party.ProfileRequested += (_, _) => { Place = PlaceDaevas; DaevasSection = DaevasMe; };
         SyncHubTab();
@@ -74,7 +95,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         PlaceFights => HubViewModel.TabRuns,
         PlaceWorld => WorldSection switch { WorldChecklist => HubViewModel.TabChecklist, WorldPets => HubViewModel.TabPets, _ => HubViewModel.TabTimers },
-        PlaceDaevas => DaevasSection == DaevasParty ? HubViewModel.TabParty : HubViewModel.TabProfile,
+        PlaceDaevas => DaevasSection is DaevasParty or DaevasRadar ? HubViewModel.TabParty : HubViewModel.TabProfile,
         _ => HubViewModel.TabDps,
     };
 
@@ -113,6 +134,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private void GoDaevas(string? section)
     {
         if (int.TryParse(section, out var s)) DaevasSection = s;
+        if (IsDaevas && IsRadar) Radar.Refresh(force: true);
     }
 
     [RelayCommand]
@@ -124,6 +146,12 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void CloseSheets()
     {
+        // Esc beendet zuerst den Fokus in der Radar-Umgebung, sonst schließt es Blätter
+        if (!SettingsOpen && !ConnectionOpen && IsDaevas && IsRadar && Radar.HasFocus)
+        {
+            Radar.ClearFocusCommand.Execute(null);
+            return;
+        }
         SettingsOpen = false;
         ConnectionOpen = false;
     }
@@ -142,5 +170,6 @@ public sealed partial class ShellViewModel : ObservableObject
         // nie ein Icon ohne Wort: solange der Mitschnitt noch keinen Zustand meldet, „Suche Verbindung“
         ConnectionStatus = string.IsNullOrWhiteSpace(Overlay.StatusText) ? Loc.T("shell.status.searching") : Overlay.StatusText;
         Now.Refresh(full: IsNow);
+        if (IsDaevas && IsRadar) Radar.Refresh();
     }
 }

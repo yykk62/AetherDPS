@@ -9,6 +9,7 @@
   <!-- ── 1. Grundpalette ─────────────────────────────────────────── -->
   <Color x:Key="Stone950">#100E17</Color>
   <Color x:Key="Stone900">#17141F</Color>
+  <Color x:Key="Stone850">#1E1A29</Color>
   <Color x:Key="Stone800">#29243A</Color>
   <Color x:Key="Stone700">#363049</Color>
   <Color x:Key="Stone600">#4A4262</Color>
@@ -30,6 +31,10 @@
   <!-- ── 2. Semantik: Flächen ───────────────────────────────────── -->
   <!-- Rahmen = Fensterfläche; Mulde = eingelassene Datenfläche (dunkler, innerer Schatten) -->
   <SolidColorBrush x:Key="Surface.Frame" Color="{StaticResource Stone800}" />
+  <!-- Seite im Hauptfenster: dunkler als der Rahmen, damit Gruppen (Surface.Panel) als eigene Flächen
+       hervortreten. Eine Gruppe = ein Thema (z. B. „Letzter Lauf“, „Als Nächstes“, „Dein Charakter“) -->
+  <SolidColorBrush x:Key="Surface.Page" Color="{StaticResource Stone850}" />
+  <SolidColorBrush x:Key="Surface.Panel" Color="{StaticResource Stone800}" />
   <SolidColorBrush x:Key="Surface.Bar" Color="{StaticResource Stone900}" />
   <SolidColorBrush x:Key="Surface.Well" Color="{StaticResource Stone900}" />
   <SolidColorBrush x:Key="Surface.WellDeep" Color="{StaticResource Stone950}" />
@@ -50,6 +55,7 @@
   <!-- Linien -->
   <SolidColorBrush x:Key="Line.Frame" Color="{StaticResource Stone600}" />
   <SolidColorBrush x:Key="Line.Well" Color="{StaticResource Stone700}" />
+  <SolidColorBrush x:Key="Line.Panel" Color="#3A3350" />
   <SolidColorBrush x:Key="Line.Tick" Color="{StaticResource Stone400}" />
   <!-- Lichtkante oben an Bedienelementen (Metall), Schatten innen in Mulden -->
   <SolidColorBrush x:Key="Line.Bevel" Color="#14FFFFFF" />

@@ -7,7 +7,11 @@
       "ariaDps": "Zeigt DPS",
       "ariaDamage": "Zeigt Gesamtschaden",
       "both": "BEIDE",
-      "ariaBoth": "Zeigt DPS und Gesamtschaden"
+      "ariaBoth": "Zeigt DPS und Gesamtschaden",
+      "hps": "HPS",
+      "totalHeal": "HEAL",
+      "ariaHps": "Zeigt Heilung pro Sekunde",
+      "ariaHeal": "Zeigt Gesamtheilung"
     }
   },
   "details": {
@@ -113,8 +117,11 @@
       "multiHitDamage": "Mehrfachtreffer-Schaden",
       "multiHitHits": "Mehrfachtreffer",
       "maxHp": "Max. LP",
+      "damageReceived": "Erlittener Schaden",
       "deaths": "Tode",
-      "peakDps": "Spitzen-DPS (5 s)"
+      "avgDps": "Ø DPS",
+      "peakDps": "Spitzen-DPS",
+      "peakDpsTip": "Die höchsten DPS über beliebige 5 Sekunden des Kampfes"
     },
     "titleFor": "für",
     "titleVs": "gegen",
@@ -166,6 +173,20 @@
       }
     },
     "fightTimeline": "Kampfverlauf",
+    "replay": {
+      "label": "Wiedergabe",
+      "title": "Wiedergabe",
+      "play": "Wiedergabe abspielen",
+      "pause": "Pause",
+      "speed": "Wiedergabegeschwindigkeit",
+      "position": "Wiedergabeposition",
+      "positionText": "{at} von {total}",
+      "exit": "Wiedergabe beenden (ganzen Kampf zeigen)",
+      "wholeFightNote": "Erlittener Schaden, Min / Max und Buff-Laufzeiten: ganzer Kampf.",
+      "moreSkills": "+{n} weitere, bei Pause sichtbar",
+      "noHealTiming": "Die Heilung in diesem Kampf hat keine Zeiten (von einer älteren Version gespeichert): Sie zeigt den ganzen Kampf.",
+      "unavailable": "Dieser Kampf wurde ohne Trefferzeiten gespeichert und kann nicht wiedergegeben werden"
+    },
     "casts": "Wirkungen",
     "resize": "Ziehen zum Ändern der Größe",
     "healTimingNote": "Für diesen Kampf gibt es keine Heilzeitpunkte (mit einer älteren Version aufgezeichnet).",
@@ -248,22 +269,30 @@
       "dps": "DPS"
     },
     "showPing": "Ping anzeigen",
+    "showOdyle": "Odyle-Energie anzeigen",
+    "odyleEnergy": "Odyle-Energie",
     "showTtk": "Geschätzte Kill-Zeit anzeigen",
+    "showHealModes": "Heilung im DPS/DMG-Knopf anzeigen",
     "showTotalDps": "Gruppensumme anzeigen",
     "roundDps": "DPS in Tausend kürzen (13k)",
     "showDpsSuffix": "/s an DPS anhängen",
     "autoHideMeter": "Ausblenden, wenn AION2 nicht im Vordergrund ist",
+    "hideWhenGameClosed": "Ausblenden, wenn AION2 geschlossen ist",
     "showSuspendBtn": "Taste „Erfassung pausieren“ anzeigen",
     "showLockBtn": "Taste für Durchklick-Sperre anzeigen",
     "playerLimit": {
       "label": "Max. angezeigte Spieler"
     },
+    "partyPresence": "A2Tools-Nutzer in meiner Gruppe zeigen",
+    "shareBossTimers": "Feldboss-Timer teilen",
     "debugLogging": "Debug-Protokoll",
     "quit": "Beenden",
     "discord": {
       "title": "Discord",
       "activity": "In Discord anzeigen, was ich spiele",
-      "activityHint": "Solange AION2 läuft, zeigt dein Discord-Status deinen Charakternamen, deine Klasse, Stufe und deinen Server sowie den Boss, gegen den du kämpfst. Das läuft über die Discord-App auf diesem Computer; ein Konto ist nicht nötig."
+      "activityHint": "Solange AION2 läuft, zeigt dein Discord-Status deinen Charakternamen, deine Klasse, Stufe und deinen Server sowie den Boss, gegen den du kämpfst. Das läuft über die Discord-App auf diesem Computer; ein Konto ist nicht nötig. Mit einer Zahl in Discord zeigt er auch deine Kampfkraft oder deinen Ausrüstungswert.",
+      "stat": "Zahl in Discord",
+      "statHint": "Die Zahl, die dein Discord-Status nach deiner Stufe zeigt."
     },
     "streamOverlay": {
       "title": "Streaming",
@@ -285,6 +314,14 @@
       "displayNamePlaceholder": "Dein Charaktername"
     },
     "version": "Version",
+    "update": {
+      "check": "Nach Updates suchen",
+      "checking": "Wird geprüft…",
+      "current": "Aktuell",
+      "installing": "Wird aktualisiert…",
+      "available": "{version} ist da",
+      "failed": "Prüfen fehlgeschlagen. Versuch es später erneut."
+    },
     "theme": {
       "label": "Farbschema",
       "options": {
@@ -328,11 +365,16 @@
     "windowOpacity": {
       "label": "Hintergrund-Deckkraft"
     },
+    "titleOpacity": {
+      "label": "Deckkraft der Titelleiste"
+    },
     "meterOpacity": {
       "label": "Balken-Deckkraft"
     },
     "barPreview": "Vorschau",
-    "meterSaturation": {"label": "Balkenfarbstärke"},
+    "meterSaturation": {
+      "label": "Balkenfarbstärke"
+    },
     "bossNameSize": {
       "label": "Titelgröße"
     },
@@ -370,8 +412,13 @@
       "reload": "Daten neu laden",
       "toggle": "Fenster ein-/ausblenden",
       "pressKeys": "Tasten drücken...",
-      "needModifiers": "2+ Modifikatoren nötig",
-      "lock": "Overlay sperren/entsperren"
+      "tooManyKeys": "Höchstens 3 Tasten",
+      "plugins": "Plugin-Fenster zurückholen",
+      "notSet": "Nicht belegt",
+      "restoreDefaults": "Standard wiederherstellen",
+      "hint": "Tastenkürzel anklicken, dann 1 bis 3 Tasten drücken. Esc bricht ab.",
+      "lock": "Overlay sperren/entsperren",
+      "openDesktop": "Desktop-Kurzbefehle"
     },
     "defaultMeterMode": {
       "label": "Zielmodus beim Start"
@@ -420,6 +467,7 @@
     },
     "debugLoggingLocked": "An, solange die Paketprotokollierung an ist: Paketprotokolle brauchen das Debug-Protokoll zur Auswertung.",
     "tips": {
+      "showOdyle": "Unter dem Meter deine Odyle-Energie wie im Spiel: Basis (+aufgeladen). Aktualisiert beim Einloggen, nach einem Serverwechsel und wenn sich die Energie ändert. Bis dahin, etwa nach einem Neustart des Meters, wird der zuletzt gesehene Wert blass angezeigt.",
       "characterName": "Dein Name und deine ID im Spiel, damit das Meter weiß, welche Zeile du bist. Wird meist von selbst erkannt.",
       "device": "Die Netzwerkverbindung, aus der das Meter den Spielverkehr liest. Die automatische Erkennung findet sie; mit VPN wähle sie von Hand.",
       "lockedPort": "Der Adapter und Port, auf dem das Spiel gefunden wurde.",
@@ -429,11 +477,13 @@
       "autoHideMeter": "Das Meter verschwindet, solange ein anderes Fenster vor dem Spiel ist, und kommt mit dem Spiel zurück.",
       "detailsMonitor": "Öffnet das Detailfenster auf dem gewählten Bildschirm und hält es dort.",
       "showTtk": "Neben dem Kampftimer eine Schätzung, wie lange der ganze Bosskampf dauert.",
+      "showHealModes": "Der DPS/DMG-Knopf am Meter wechselt auch zu Heilung pro Sekunde und Gesamtheilung.",
       "showTotalDps": "Eine Leiste unter den Zeilen mit DPS und Schaden der ganzen Gruppe.",
       "roundDps": "13.412 wird als 13k angezeigt.",
       "showSuspendBtn": "Eine Taste am Meter, die das Lesen des Spielverkehrs anhält, bis du sie erneut drückst.",
       "showLockBtn": "Eine Taste, mit der das Meter die Maus ignoriert, sodass Klicks im Spiel ankommen.",
       "windowOpacity": "Wie durchsichtig der Hintergrund des Meters ist. Balken und Text bleiben, wie sie sind.",
+      "titleOpacity": "Wie durchsichtig die Titelleiste des Meters ist, getrennt vom Hintergrund darunter. Bis du ihn bewegst, folgt er dem Hintergrund.",
       "meterOpacity": "Wie deckend die farbigen Schadensbalken sind.",
       "meterSaturation": "Wie kräftig die Balkenfarben sind: niedriger für sanfter, höher für leuchtender.",
       "bossNameSize": "Größe des Boss- oder Zielnamens über den Balken.",
@@ -443,10 +493,15 @@
       "trainingMode": "Im Trainingsmodus: welche Puppen das Detailfenster zeigt – alle zusammen oder nur die, die du am stärksten triffst.",
       "allTargetsWindow": "Im Modus „Alle Ziele“ zählt das Meter alle Ziele, die innerhalb dieser Zeit vor dem letzten Treffer getroffen wurden.",
       "updateRate": "Wie oft sich die Zahlen des Meters aktualisieren. Schneller zeigt Treffer früher, braucht aber mehr CPU.",
+      "partyPresence": "Gruppenmitglieder, die auch A2Tools nutzen, sehen ein kleines A2 neben deinem Namen und du ihres. Jeder in deiner Gruppe mit A2Tools sieht es und weiß damit, dass du ein Drittanbieter-Meter nutzt. Gesendet werden nur Hashes von Charakternamen und Servern.",
+      "shareBossTimers": "Teilt Feldboss-Timer über a2tools.app (und seinen Partner Aion 2 Timers) mit anderen Spielern: die Bosse auf deiner Karte, wenn du sie öffnest, und Feldbosse, die du sterben siehst, und ihre HP, während du gegen sie kämpfst. Gesendet werden nur Server, Bosse, Zeiten und HP.",
       "debugLogging": "Schreibt ein Diagnoseprotokoll, mit dem der Entwickler Probleme finden kann.",
       "saveRawPackets": "Zeichnet rohen Spielverkehr für Fehlerberichte auf. Das Debug-Protokoll wird mit eingeschaltet.",
       "globalHotkeys": "Die Tasten unten funktionieren überall, auch wenn das Spiel im Vordergrund ist. Aus: Sie werden für andere Programme freigegeben. Unter Linux registriert der Desktop sie und fragt eventuell, ob du sie erlaubst.",
-      "pluginDevMode": "Lädt Plugins aus Ordnern auf diesem Computer, um sie zu entwickeln und zu testen. Sie sind nicht geprüft, lade also nur Plugins, denen du vertraust."
+      "pluginDevMode": "Lädt Plugins aus Ordnern auf diesem Computer, um sie zu entwickeln und zu testen. Sie sind nicht geprüft, lade also nur Plugins, denen du vertraust.",
+      "showMeter": "Aus: Nur deine Plugins sind zu sehen. Das Meter liest im Hintergrund weiter Kämpfe mit und lädt hoch. Zurückholen kannst du es hier, mit dem Ein-/Ausblenden-Hotkey oder mit dem Meter-Knopf an einem Plugin-Fenster.",
+      "clearOnZone": "Wann der letzte Kampf nach einem Zonenwechsel aus dem Meter verschwindet. Jeder Kampf bleibt so oder so im Verlauf.",
+      "hideWhenGameClosed": "Das Meter wird ausgeblendet, solange das Spiel nicht läuft, und erscheint wieder, wenn es startet."
     },
     "globalHotkeys": "Tastenkürzel verwenden",
     "hotkeyConsent": {
@@ -458,6 +513,8 @@
     },
     "keybindTaken": "Ein anderes Programm verwendet diese Tasten bereits. Wähle andere Tasten.",
     "keybindShared": "Eine andere Aktion verwendet diese Tasten. Wähle andere Tasten.",
+    "keybindUnset": "Dein Desktop hat hierfür noch keine Taste vergeben. Lege sie unter Desktop-Kurzbefehle fest.",
+    "keybindAssigned": "Dein Desktop nutzt {key}. Ändere es unter Desktop-Kurzbefehle.",
     "plugins": {
       "title": "Plugins",
       "devMode": "Plugin-Entwicklermodus",
@@ -485,7 +542,7 @@
       "installing": "Wird installiert…",
       "installDone": "{name} {version} ist installiert.",
       "updatesAvailable": "Updates verfügbar: {list}",
-      "unreviewed": "Ungeprüft",
+      "unreviewed": "Dev",
       "by": "von {author}",
       "consentTitle": "{name} installieren?",
       "consentUpdateTitle": "{name} aktualisieren?",
@@ -495,14 +552,31 @@
       "permStorage": "Eigene Daten auf diesem Computer speichern",
       "permNotify": "Kurze Meldungen in seinem Fenster anzeigen",
       "permWindow": "Sein eigenes Fenster ein- und ausblenden, ohne dem Spiel den Fokus zu nehmen",
+      "permWidgets": "Eigene kleine Fenster anzeigen, die du überall hinschieben und fixieren kannst",
+      "permBossTimers": "Die Feldboss-Timer lesen, die Spieler über a2tools.app teilen",
       "permCharacter": "Name, Server, Klasse und Stufe deines Charakters sehen",
       "permDecoder": "Deine eigenen Spieldaten lesen: {name}",
-      "permNone": "Nichts außer sein Fenster anzuzeigen"
+      "permNone": "Nichts außer sein Fenster anzuzeigen",
+      "enabled": "Aktiviert",
+      "enabledTip": "An: startet mit dem Meter. Aus: bleibt installiert, läuft aber nicht.",
+      "showMeter": "DPS-Meter anzeigen",
+      "hideClosed": "Ausblenden, wenn AION2 geschlossen ist",
+      "hideUnfocused": "Ausblenden, wenn AION2 nicht im Vordergrund ist"
+    },
+    "clearOnZone": {
+      "label": "Meter leeren",
+      "options": {
+        "instance": "Beim Betreten oder Verlassen eines Dungeons",
+        "any": "Bei jedem Zonenwechsel",
+        "never": "Nie (letzten Kampf behalten)"
+      }
     }
   },
   "support": {
     "button": "Unterstütze mich",
     "title": "Unterstütze den Autor auf Ko-fi",
+    "linksHint": "Ko-fi, Patreon, Afdian und PayPal öffnen ihre Seite im Browser. Die Krypto-Schaltflächen kopieren eine Adresse.",
+    "perks": "Je 5 $ gibt es 12 Monate Unterstützer-Vorteile, bis zu 2 Jahre pro Zahlung. Schreib den Code von deiner A2 Tools-Kontoseite in deine Ko-fi-Nachricht oder nutze auf Patreon dieselbe E-Mail-Adresse.",
     "titleWechat": "Unterstütze den Autor über WeChat",
     "label": {
       "wechat": "WeChat"
@@ -515,6 +589,7 @@
     "aria": {
       "afdian": "Afdian öffnen",
       "kofi": "Ko-fi öffnen",
+      "patreon": "Patreon öffnen",
       "close": "Unterstützungsfenster schließen",
       "wechat": "WeChat-QR-Code anzeigen",
       "paypal": "PayPal öffnen",
@@ -524,16 +599,18 @@
     }
   },
   "battleTime": {
-    "analysing": "Daten werden überwacht...",
+    "analysing": "Überwache",
     "ttkTooltip": "Geschätzte Dauer des ganzen Bosskampfs, aus den verbleibenden HP und dem Schaden der Gruppe",
     "idle": "Inaktiv",
-    "notRunning": "AION2 läuft nicht",
-    "suspended": "App pausiert",
-    "waitingBoss": "Warte auf einen Boss"
+    "notRunning": "AION2 beendet",
+    "suspended": "Pausiert",
+    "waitingBoss": "Kein Boss"
   },
   "meter": {
     "identifyingPlayer": "#{id}",
-    "dpsSuffix": "/s"
+    "a2toolsUser": "Nutzt A2Tools",
+    "dpsSuffix": "/s",
+    "others": "Andere"
   },
   "skills": {
     "fallback": "Skill {code}",
@@ -551,7 +628,7 @@
   },
   "connection": {
     "auto": "Auto",
-    "detecting": "AION2-Verbindung wird erkannt...",
+    "detecting": "Verbinde...",
     "loopback": "Lokales Loopback"
   },
   "target": {
@@ -581,6 +658,8 @@
   },
   "presence": {
     "level": "Stufe {level}",
+    "combatPower": "CP {cp}",
+    "gearScore": "GS {gs}",
     "fighting": "Kämpft gegen {boss}",
     "inGame": "Im Spiel",
     "elyos": "Elyos",
@@ -590,6 +669,11 @@
     "tierExpedition": "Expedition",
     "tierConquestNormal": "Eroberung (Normal)",
     "tierConquestHard": "Eroberung (Schwer)"
+  },
+  "partyPromo": {
+    "title": "Neu: A2Tools-Nutzer in deiner Gruppe sehen",
+    "text": "Gruppenmitglieder, die auch A2Tools nutzen, bekommen ein kleines A2 neben ihrem Namen, und du eins neben deinem auf ihrem Meter.",
+    "hint": "Jeder in deiner Gruppe mit A2Tools kann sehen, dass du ein Drittanbieter-Meter nutzt. Gesendet werden nur Hashes von Charakternamen und Servern. Du kannst das jederzeit in den Einstellungen ändern."
   },
   "discordPromo": {
     "title": "Neu: Discord-Aktivität",
@@ -610,5 +694,13 @@
     "ask": "A2Tools DPS Meter braucht Npcap, um den Netzwerkverkehr des Spiels zu lesen, und Npcap fehlt oder funktioniert nicht.\n\nJetzt installieren? Das Meter lädt den Npcap-Installer von npcap.com herunter und öffnet ihn. Sobald Npcap installiert ist, beginnt das Meter von selbst mit der Aufzeichnung.\n\nWähle Nein, um es selbst von https://npcap.com/#download zu installieren.",
     "downloadFailed": "Der Npcap-Installer konnte nicht heruntergeladen werden ({error}).\n\nInstalliere ihn selbst von https://npcap.com/#download und öffne das Meter danach erneut.",
     "stillMissing": "Npcap funktioniert immer noch nicht. Falls der Installer vor dem Ende geschlossen wurde, installiere Npcap von https://npcap.com/#download und öffne das Meter danach erneut."
+  },
+  "pluginUpdatePrompt": {
+    "title": "A2Tools - Plugin-Update",
+    "one": "Ein Plugin-Update ist verfügbar:",
+    "many": "Plugin-Updates sind verfügbar:",
+    "alsoAsks": "Die neue Version möchte außerdem:",
+    "updateNow": "Jetzt aktualisieren?",
+    "failed": "Konnte nicht aktualisiert werden:"
   }
 }

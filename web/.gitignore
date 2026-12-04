@@ -7,3 +7,5 @@ public/gen/
 public/favicon.png
 # Impressum-Angaben (Name, Anschrift) – nie ins Repo, CLAUDE.md: der eigene Name steht nie im Code
 .impressum.json
+# Lokale Umgebung (z. B. PUBLIC_API_BASE=http://localhost:8787 zum Testen gegen den lokalen Server)
+.env*.local

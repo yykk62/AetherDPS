@@ -172,6 +172,32 @@ public sealed class PipelineTests : IDisposable
     }
 
     [Fact]
+    public void Lag_Spitzen_bekommen_eine_Ursache()
+    {
+        using var host = NewHost();
+        var monitor = host.Get<ConnectionMonitor>();
+        var t0 = DateTime.Now.AddMinutes(-2);
+        for (int i = 0; i < 60; i++)
+        {
+            int ms = i is 20 or 21 ? 180 : i is 40 ? 200 : i is 50 ? 150 : 25;
+            monitor.Add(new PingSample(t0.AddSeconds(i * 2), ms));
+            // Router ruhig bis auf Sekunde 40 (WLAN-Aussetzer), Internet springt bei Sekunde 80
+            int? router = i == 20 ? null : 2;
+            int? internet = i == 40 ? 160 : 18;
+            monitor.AddProbe(new ProbeSample(t0.AddSeconds(i * 2), router, internet));
+        }
+
+        var events = monitor.LagEvents();
+        Assert.Equal(3, events.Count);
+        Assert.Equal((LagCause.Heimnetz, 180), (events[0].Cause, events[0].PeakMs));
+        Assert.Equal(LagCause.Anbieter, events[1].Cause);
+        Assert.Equal(LagCause.Spielserver, events[2].Cause);
+        Assert.Equal(events[2], monitor.LagBefore(t0.AddSeconds(103), TimeSpan.FromSeconds(6)));
+        Assert.Null(monitor.LagBefore(t0.AddSeconds(30), TimeSpan.FromSeconds(6)));
+        Assert.Equal(LagCause.Unbekannt, ConnectionMonitor.Classify(t0, t0.AddSeconds(1), []));
+    }
+
+    [Fact]
     public void Beschwoerungen_werden_dem_Besitzer_zugeschlagen()
     {
         // Echte Werte aus einem Dungeon-Bosskampf (13.10.), Namen anonymisiert:
@@ -219,7 +245,7 @@ public sealed class PipelineTests : IDisposable
     }
 
     [Fact]
-    public void Auto_Modus_startet_Lauf_erst_beim_Boss_und_kennt_sein_Leben()
+    public void Auto_Modus_startet_Lauf_nur_in_Instanzen_und_kennt_das_Boss_Leben()
     {
         const int Boss = 7001, Ruthilis = 2300708;
         using var host = NewHost();
@@ -238,8 +264,13 @@ public sealed class PipelineTests : IDisposable
         host.Feed(SyntheticPackets.Damage(Boss, Gladiator, GladiatorSkill, 1_000), t += 100);
         Assert.False(run.IsRunning);
 
-        // „Nur meine Gruppe“ aus → jeder zählt als eigen
+        // „Nur meine Gruppe“ aus → jeder zählt als eigen, aber in der offenen Welt startet kein Lauf (18.10.2026)
         host.Get<MeterSettings>().PartyOnly = false;
+        host.Feed(SyntheticPackets.Damage(Boss, Gladiator, GladiatorSkill, 20_000), t += 100);
+        Assert.False(run.IsRunning);
+
+        // In der Instanz: Betreten startet den Lauf, der Boss-Treffer zählt hinein
+        host.Feed(SyntheticPackets.ServerSwitch("87.232.75.228"), t += 100);
         host.Feed(SyntheticPackets.Damage(Boss, Gladiator, GladiatorSkill, 50_000), t += 100);
         host.Feed(SyntheticPackets.RemainHp(Boss, 9_950_000), t += 100);
         Assert.True(run.IsRunning);
@@ -252,13 +283,35 @@ public sealed class PipelineTests : IDisposable
         Assert.Equal(10_000_000, boss.HpTotal);
         Assert.Equal(9_950_000, boss.HpCurrent);
 
-        // 5 Minuten ohne Kampf → Lauf geht ins Archiv
+        // 5 Minuten ohne Kampf (das Spiel schickt weiter Pakete) → Lauf geht ins Archiv
         var now = DateTime.Now;
+        var clock = now;
+        mode.Clock = () => clock;
         mode.Tick(now);
+        for (var at = now; at < now + TrackingMode.AutoRunEnd; at += TimeSpan.FromSeconds(30))
+        {
+            clock = at;
+            host.Feed(SyntheticPackets.RemainHp(Boss, 9_950_000), t += 100);
+            mode.Tick(at);
+        }
         mode.Tick(now + TrackingMode.AutoRunEnd - TimeSpan.FromSeconds(1));
         Assert.True(run.IsRunning);
         mode.Tick(now + TrackingMode.AutoRunEnd + TimeSpan.FromSeconds(1));
         Assert.False(run.IsRunning);
+
+        // Verbindung weg (20.10.): eine Minute gar keine Pakete → Lauf sofort ins Archiv, Ende = letztes Paket
+        run.Start();
+        var completed = new List<RunSnapshot>();
+        run.Completed += completed.Add;
+        clock = now + TimeSpan.FromMinutes(10);
+        host.Feed(SyntheticPackets.Damage(Boss, Gladiator, GladiatorSkill, 50_000), t += 100);
+        Assert.True(run.IsRunning);
+        mode.Tick(clock);
+        mode.Tick(clock + TrackingMode.ConnectionLost - TimeSpan.FromSeconds(1));
+        Assert.True(run.IsRunning);
+        mode.Tick(clock + TrackingMode.ConnectionLost + TimeSpan.FromSeconds(1));
+        Assert.False(run.IsRunning);
+        Assert.Single(completed);
     }
 
     [Fact]
@@ -363,6 +416,50 @@ public sealed class PipelineTests : IDisposable
 
         Assert.Empty(announced);
         Assert.True(Assert.Single(phases).Success);
+    }
+
+    [Fact]
+    public void Stagger_Leiste_verschwindet_wenn_die_Verbindung_weg_ist()
+    {
+        // 20.10.: Internet mitten im Bosskampf weg – das Ende der Phase kam nie, die Leiste blieb stehen
+        const int Boss = 34083;
+        using var host = NewHost();
+        var stagger = host.Get<StaggerTracker>();
+        var phases = new List<StaggerPhase>();
+        stagger.Finished += phases.Add;
+        var now = DateTime.Now;
+        stagger.Clock = () => now;
+
+        long t = 1_000;
+        host.Feed(SyntheticPackets.Heartbeat(), t);
+        host.Feed(SyntheticPackets.Stagger(Boss, 100, 100, 3), t += 100);
+        host.Feed(SyntheticPackets.Stagger(Boss, 100, 100, 2), t += 100);
+        host.Feed(SyntheticPackets.Stagger(Boss, 100, 60, 2), t += 100);
+        now += StaggerTracker.Silence - TimeSpan.FromSeconds(1);
+        stagger.Tick();
+        Assert.NotNull(stagger.Current);
+        now += TimeSpan.FromSeconds(2);
+        stagger.Tick();
+        Assert.Null(stagger.Current);
+        Assert.Empty(phases);   // kein geratenes Ergebnis
+
+        // Pakete kommen weiter, nur das Ende der Phase fehlt: weg, wenn das Ende lange überfällig ist
+        host.Feed(SyntheticPackets.Stagger(Boss, 100, 100, 2), t += 100);
+        host.Feed(SyntheticPackets.Stagger(Boss, 100, 70, 2), t += 100);
+        for (int i = 0; i < 30; i++)
+        {
+            now += TimeSpan.FromSeconds(1);
+            host.Feed(SyntheticPackets.RemainHp(Boss, 5_000_000), t += 1000);
+            stagger.Tick();
+        }
+        Assert.NotNull(stagger.Current);   // erwartet 18 s, dazu 15 s Puffer
+        for (int i = 0; i < 5; i++)
+        {
+            now += TimeSpan.FromSeconds(1);
+            host.Feed(SyntheticPackets.RemainHp(Boss, 5_000_000), t += 1000);
+            stagger.Tick();
+        }
+        Assert.Null(stagger.Current);
     }
 
         [Fact]

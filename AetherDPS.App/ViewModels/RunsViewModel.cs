@@ -124,7 +124,9 @@ public sealed partial class RunsViewModel : ObservableObject
         // Mini-Skala: deine DPS im Vergleich zu deinem besten Lauf derselben Kategorie (nur echte Dungeons)
         var kinds = archive.All().ToDictionary(r => r.Id, RunCategory.Of);
         var bestDps = archive.All().Where(r => RunCategory.IsComparable(kinds[r.Id])).GroupBy(r => kinds[r.Id])
-            .ToDictionary(g => g.Key, g => g.Select(r => r.Players.FirstOrDefault(p => p.IsUser)?.Dps ?? 0).DefaultIfEmpty(0).Max());
+            .ToDictionary(g => g.Key, g => (
+                Boss: g.Select(r => r.Players.FirstOrDefault(p => p.IsUser)?.BossDps ?? 0).DefaultIfEmpty(0).Max(),
+                Run: g.Select(r => r.Players.FirstOrDefault(p => p.IsUser)?.Dps ?? 0).DefaultIfEmpty(0).Max()));
         foreach (var run in archive.All())
         {
             var best = archive.BestOf(run.Name);
@@ -134,8 +136,11 @@ public sealed partial class RunsViewModel : ObservableObject
             var day = RunComparison.Day(run.StartedAt);
             Runs.Add(new RunListItem(run.Id, run.Name, best?.Id == run.Id && run.BossesKilled > 0, false,
                 day != lastDay ? day : null, run.StartedAt.ToString("HH:mm"), RunComparison.Dur(run.Duration),
-                user is null ? "" : Format.CompactFixed(user.Dps) + "/s",
-                user is not null && comparable && bestDps.GetValueOrDefault(kind) > 0 ? user.Dps * 100 / bestDps[kind] : double.NaN,
+                user is null ? "" : Format.CompactFixed(RunComparison.ShownDps(user)) + "/s",
+                // Balken: gegen deinen besten Lauf derselben Kategorie in derselben Größe (Boss-DPS oder Lauf-DPS)
+                user is null || !comparable || !bestDps.TryGetValue(kind, out var top) ? double.NaN
+                    : user.BossDps is double bd ? (top.Boss > 0 ? bd * 100 / top.Boss : double.NaN)
+                    : top.Run > 0 ? user.Dps * 100 / top.Run : double.NaN,
                 Loc.T(RunCategory.Key(kind)), comparable));
             lastDay = day;
         }
@@ -202,7 +207,7 @@ public sealed partial class RunsViewModel : ObservableObject
         Players.Clear();
         foreach (var row in PlayerRows.From(current)) Players.Add(row);
         Bosses.Clear();
-        foreach (var b in RunComparison.BossLines(current)) Bosses.Add(b);
+        foreach (var b in RunComparison.BossLines(current, withPlayers: true)) Bosses.Add(b);
 
         SelectedPlayer = Players.FirstOrDefault(p => p.PlayerId == selectedId)
                          ?? Players.FirstOrDefault(p => p.IsUser) ?? Players.FirstOrDefault();

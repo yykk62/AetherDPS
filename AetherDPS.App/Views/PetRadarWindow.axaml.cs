@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace AetherDPS.App.Views;
 
@@ -37,11 +38,14 @@ public partial class PetRadarWindow : Window, IPlaceableOverlay
         };
         EventHandler show = (_, _) =>
         {
+            wanted = true;
+            if (away) return;
             Place();
             if (!IsVisible) Show();
         };
         EventHandler hide = (_, _) =>
         {
+            wanted = false;
             if (placing)
             {
                 visibleBeforePlacement = false;   // nach dem Platzieren zu
@@ -60,6 +64,9 @@ public partial class PetRadarWindow : Window, IPlaceableOverlay
         Root.PointerPressed += OnRootPressed;
         MoveHandle.PointerPressed += OnMoveHandlePressed;   // auf der Karte selbst verschiebt Ziehen den Ausschnitt
         ClickThrough.NeverActivate(this);
+        // Ziehen am Rahmen oder am Griff verschiebt das Radar, ein Klick auf den Griff öffnet den Platzierungsmodus
+        OverlayDrag.Attach(this, allowed: () => resizeFrom is null, moved: SavePosition,
+            clicked: source => { if (source is Visual v && (v == MoveHandle || MoveHandle.IsVisualAncestorOf(v))) PlacementRequested?.Invoke(this, EventArgs.Empty); });
         Grip.PointerPressed += OnGripPressed;
         Grip.PointerMoved += OnGripMoved;
         Grip.PointerReleased += (_, e) => EndResize(e.Pointer);
@@ -143,17 +150,45 @@ public partial class PetRadarWindow : Window, IPlaceableOverlay
         if (IsCollapsed) SetCollapsed(false);
     }
 
-    /// <summary>⠿: alle Overlays platzieren (statt nur dieses Fenster zu ziehen).</summary>
+    /// <summary>⠿: ziehen verschiebt (siehe <see cref="OverlayDrag"/>), ein Klick platziert alle Overlays; bei fester Position nur Letzteres.</summary>
     private void OnMoveHandlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !OverlayDrag.IsFixed()) return;
         e.Handled = true;
         PlacementRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SavePosition()
+    {
+        if (settings is null) return;
+        settings.PetRadarLeft = Position.X;
+        settings.PetRadarTop = Position.Y;
+        settings.Save();
     }
 
     public event EventHandler? PlacementRequested;
 
     private bool placing, visibleBeforePlacement;
+
+    /// <summary>Das Radar soll offen sein (Pets in der Nähe), ist aber evtl. gerade weg, weil AION nicht im Vordergrund ist.</summary>
+    private bool wanted, away;
+
+    /// <summary>AION nicht im Vordergrund (Einstellung „Overlays nur im Spiel“): ausblenden, danach wieder wie vorher.</summary>
+    public void SetAway(bool value)
+    {
+        away = value;
+        if (placing) return;
+        if (away && IsVisible)
+        {
+            Remember();
+            Hide();
+        }
+        else if (!away && wanted && !IsVisible)
+        {
+            Place();
+            Show();
+        }
+    }
 
     public string? PlacementLabel => Loc.T("radar.title");
 

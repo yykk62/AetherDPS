@@ -39,6 +39,12 @@ public sealed class TimerSettings
     /// <summary>Modus „soon“: so viele Minuten vorher erscheint der Timer.</summary>
     public int OverlaySoonMinutes { get; set; } = 5;
 
+    /// <summary>Termine weiter anzeigen, solange sie offen sind („offen · 07:12“), je Termin abwählbar (nur Vorschau).</summary>
+    public bool OverlayShowOpen { get; set; } = true;
+
+    /// <summary>Kurze Einblendung in der Bildschirmmitte, wenn ein Termin beginnt oder ein Boss erscheint (nur Vorschau).</summary>
+    public bool StartBanner { get; set; } = true;
+
     /// <summary>Spalten der Timer-Gruppe (1–4).</summary>
     public int OverlayColumns { get; set; } = 1;
     public double? OverlayLeft { get; set; }
@@ -117,8 +123,10 @@ public static class PillLayout
 public enum TimerKind { Schedule, Boss, Custom, FieldBoss }
 
 /// <param name="State">Statt eines Countdowns anzeigen (z. B. Feldboss „lebt“).</param>
+/// <param name="Open">Läuft gerade (Termin offen, Feldboss lebt); <paramref name="DueAt"/> ist dann der Start.</param>
+/// <param name="OpenUntil">Bei offenen Terminen: Ende der Öffnung.</param>
 public sealed record TimerItem(TimerKind Kind, string Name, string Category, DateTime? DueAt, TimeSpan? Remaining,
-    string? Detail, bool ShowInOverlay, bool Unconfirmed, string? State = null);
+    string? Detail, bool ShowInOverlay, bool Unconfirmed, string? State = null, bool Open = false, DateTime? OpenUntil = null);
 
 /// <summary>
 /// Timer: feste Zeitpläne (Risse, Weltbosse, Events – selbst anlegbar), Feldbosse (Tod wird
@@ -137,13 +145,59 @@ public sealed class TimerService
     private readonly EntityTracker entities;
     private readonly Lock gate = new();
     private readonly HashSet<string> remindedKeys = [];
+    private readonly Dictionary<int, DateTime> bossBanners = [];
 
     public TimerSettings Settings { get; }
 
-    public IReadOnlyList<ScheduleEntry> Schedules { get { lock (gate) return Settings.Schedules!.ToList(); } }
+    public IReadOnlyList<ScheduleEntry> Schedules { get { lock (gate) return Active.ToList(); } }
+
+    /// <summary>Termine, die dieser Build kennt (ohne Vorschau keine Vorschau-Termine, auch wenn sie in timer.json stehen).</summary>
+    private IEnumerable<ScheduleEntry> Active => Settings.Schedules!.Where(s => openPhases || !s.IsPreviewOnly);
 
     /// <summary>Erinnerung (Titel, Text). Wird auf dem aufrufenden Thread von <see cref="Tick"/> ausgelöst.</summary>
     public event Action<string, string>? Reminder;
+
+    /// <summary>Etwas beginnt gerade (Name, Text wie „ist offen“) – für die Einblendung in der Bildschirmmitte.</summary>
+    public event Action<string, string>? Started;
+
+    /// <summary>
+    /// Vorschau: offene Termine weiter zeigen (<see cref="TimerSettings.OverlayShowOpen"/>) und <see cref="Started"/>
+    /// auslösen (<see cref="TimerSettings.StartBanner"/>), dazu die Vorschau-Termine (<see cref="ScheduleEntry.PreviewBuiltins"/>).
+    /// Aus = Verhalten wie bisher.
+    /// </summary>
+    public bool OpenPhases
+    {
+        get => openPhases;
+        set
+        {
+            openPhases = value;
+            if (value) AddPreviewSchedules();
+        }
+    }
+
+    private bool openPhases;
+
+    /// <summary>Vorschau-Termine ergänzen (neu = an) und Zeiten, Namen und Hinweise aus dem Katalog auffrischen.</summary>
+    private void AddPreviewSchedules()
+    {
+        var added = false;
+        lock (gate)
+        {
+            foreach (var b in ScheduleEntry.PreviewBuiltins(fieldBosses.Maps))
+            {
+                var s = Settings.Schedules!.FirstOrDefault(s => s.Id == b.Id);
+                if (s is null)
+                {
+                    Settings.Schedules!.Add(b);
+                    added = true;
+                    continue;
+                }
+                (s.Name, s.Label, s.Note, s.Category, s.Days, s.Times, s.IntervalHours, s.OpenMinutes, s.Unconfirmed) =
+                    (b.Name, b.Label, b.Note, b.Category, b.Days, b.Times, b.IntervalHours, b.OpenMinutes, b.Unconfirmed);
+            }
+        }
+        if (added) Save();
+    }
     public event EventHandler? Changed;
 
     private readonly ZoneTracker zones;
@@ -183,6 +237,10 @@ public sealed class TimerService
             Settings.DefaultsVersion = 2;
             if (File.Exists(file)) Save();
         }
+        // Öffnungsdauer kommt immer aus dem Katalog (ältere timer.json kennen sie nicht)
+        var catalog = ScheduleEntry.Builtins().ToDictionary(b => b.Id!);
+        foreach (var s in Settings.Schedules!)
+            if (s.Id is { } id && catalog.TryGetValue(id, out var b)) s.OpenMinutes = b.OpenMinutes;
         entities.EntityDied += OnEntityDied;
     }
 
@@ -223,8 +281,14 @@ public sealed class TimerService
         var list = new List<TimerItem>();
         lock (gate)
         {
-            foreach (var s in Settings.Schedules!.Where(s => s.Enabled))
+            foreach (var s in Active.Where(s => s.Enabled))
             {
+                if (OpenPhases && Settings.OverlayShowOpen && s.ShowOpen && s.OpenSince(now) is DateTime start)
+                {
+                    list.Add(new TimerItem(TimerKind.Schedule, s.DisplayName, s.Category, start, TimeSpan.Zero, s.Describe(),
+                        s.ShowInOverlay, s.Unconfirmed, Open: true, OpenUntil: start.AddMinutes(s.OpenMinutes)));
+                    continue;
+                }
                 var next = s.Next(now);
                 list.Add(new TimerItem(TimerKind.Schedule, s.DisplayName, s.Category, next, next - now, s.Describe(),
                     s.ShowInOverlay, s.Unconfirmed));
@@ -262,7 +326,8 @@ public sealed class TimerService
                 _ => (null, Loc.T("fb.unknown_short")),
             };
             list.Add(new TimerItem(TimerKind.FieldBoss, fb.Boss.Name, "Feldboss", due, due is DateTime d ? d - now : null,
-                fb.Boss.Map.Name + (fb.Estimated ? " · " + Loc.T("fb.estimated") : ""), true, false, state));
+                fb.Boss.Map.Name + (fb.Estimated ? " · " + Loc.T("fb.estimated") : ""), true, false, state,
+                Open: OpenPhases && Settings.OverlayShowOpen && fb.Status == FieldBossStatus.Alive));
         }
         return list;
     }
@@ -272,10 +337,12 @@ public sealed class TimerService
     {
         var now = at ?? DateTime.Now;
         var reminders = new List<(string, string)>();
+        var started = new List<(string, string)>();
         lock (gate)
         {
+            if (OpenPhases && Settings.StartBanner) CollectStarts(now, started);
             var lead = TimeSpan.FromMinutes(Math.Max(0, Settings.ReminderMinutes));
-            foreach (var s in Settings.Schedules!.Where(s => s.Enabled && s.Reminder))
+            foreach (var s in Active.Where(s => s.Enabled && s.Reminder))
             {
                 if (s.Next(now) is DateTime next && next - now <= lead && remindedKeys.Add($"plan:{s.Name}:{next:O}"))
                     reminders.Add((s.DisplayName, Loc.T("timer.reminder", next, Math.Ceiling((next - now).TotalMinutes))));
@@ -304,6 +371,56 @@ public sealed class TimerService
             }
         }
         foreach (var (title, text) in reminders) Reminder?.Invoke(title, text);
+        foreach (var (title, text) in started) Started?.Invoke(title, text);
+    }
+
+    /// <summary>Was in der letzten Minute begonnen hat (je Termin einmal, siehe remindedKeys).</summary>
+    private void CollectStarts(DateTime now, List<(string, string)> started)
+    {
+        var window = TimeSpan.FromMinutes(1);
+        // Vorschau-Termine (Beritra, Shugofesta stündlich) nur mit Glocke, sonst jede halbe Stunde eine Einblendung
+        foreach (var s in Active.Where(s => s.Enabled && (s.Reminder || !s.IsPreviewOnly)))
+        {
+            if (s.Next(now - window) is DateTime start && start <= now && remindedKeys.Add($"start:{s.Name}:{start:O}"))
+                started.Add((s.DisplayName, s.OpenMinutes > 0 ? Loc.T("timer.started_open", s.OpenMinutes) : Loc.T("timer.started")));
+        }
+
+        foreach (var kill in Settings.Kills)
+        {
+            if (!Settings.BossRespawnMinutes.TryGetValue(kill.Name, out var minutes) || minutes <= 0) continue;
+            var due = kill.KilledAt.AddMinutes(minutes);
+            if (due <= now && now - due < window && remindedKeys.Add($"bossup:{kill.Name}:{due:O}"))
+                started.Add((kill.Name, Loc.T("timer.boss_up")));
+        }
+
+        // Feldbosse mit Stern: Respawn-Zeit gerade vorbei, fester Termin gerade erreicht oder der Server meldet ihn lebend.
+        // Je Boss höchstens eine Einblendung in 10 Min. (Zeit erreicht und kurz danach „lebt“ ist dasselbe Erscheinen).
+        foreach (var fb in fieldBosses.Views(now).Where(v => v.Favorite))
+        {
+            DateTime? due = fb.Status switch
+            {
+                FieldBossStatus.ProbablyUp or FieldBossStatus.Alive => fb.Time,
+                FieldBossStatus.Scheduled => fb.Boss.Fixed?.Next(now - window),
+                _ => null,
+            };
+            if (due is not DateTime d || d > now || now - d >= window) continue;
+            if (bossBanners.TryGetValue(fb.Boss.Npc, out var shown) && now - shown < TimeSpan.FromMinutes(10)) continue;
+            bossBanners[fb.Boss.Npc] = now;
+            started.Add((fb.Boss.Name, Loc.T("timer.boss_up")));
+        }
+
+        foreach (var custom in Settings.Custom)
+        {
+            if (custom.EndsAt is DateTime e && e <= now && now - e < window && remindedKeys.Add($"customup:{custom.Name}:{e:O}"))
+                started.Add((custom.Name, Loc.T("timer.expired")));
+        }
+    }
+
+    /// <summary>„Läuft gerade“ für einen festen Termin ein-/ausschalten.</summary>
+    public void SetScheduleShowOpen(ScheduleEntry entry, bool show)
+    {
+        lock (gate) entry.ShowOpen = show;
+        Save();
     }
 
     public void SetBossRespawn(string boss, int minutes)

@@ -39,12 +39,15 @@ namespace AionDpsMeter.Services.PacketProcessing.Processors
             }
 
             var d = parsed.Data!;
-            sessionManager.RaiseRawDamage(d.TargetId, d.ActorId, d.SkillCode, d.Damage); // AetherDPS: Todes-Rückblick
-            if (d.SkillCode == 0) return; // AetherDPS: Mob-Angriff, kein Spielerschaden
+            sessionManager.RaiseRawDamage(d.TargetId, d.ActorId, d.SkillCode, d.Damage); // AetherDPS: Todes-Rückblick, Replay
+            if (d.SkillCode == 0 || IsNpcSkill(d.SkillCode)) return; // AetherDPS: Mob-Angriff/Boss-Skill, kein Spielerschaden
             var playerDamage = BuildPlayerDamage(d);
             if (playerDamage != null)
                 sessionManager.ProcessDamageEvent(playerDamage);
         }
+
+        // AetherDPS: Skills von NPCs/Bossen (1.000.000–9.999.999) – für Replay und Todes-Rückblick, nie für die DPS
+        private static bool IsNpcSkill(int code) => code is >= 1_000_000 and <= 9_999_999 and not (>= 3_000_000 and <= 3_099_999);
 
         private PlayerDamage? BuildPlayerDamage(DamagePacketData data)
         {
@@ -105,7 +108,7 @@ namespace AionDpsMeter.Services.PacketProcessing.Processors
 
             var skillCode = reader.ReadU32();
             // AetherDPS: Skill 0 = normaler Angriff eines Mobs – für den Todes-Rückblick weiterlesen
-            if (skillCode != 0 && !DataValidationHelper.IsReasonableSkillCode((int)skillCode)) return Fail(PacketProcessResult.SKILLCODE_ERROR);
+            if (skillCode != 0 && !IsNpcSkill((int)skillCode) && !DataValidationHelper.IsReasonableSkillCode((int)skillCode)) return Fail(PacketProcessResult.SKILLCODE_ERROR); // AetherDPS: Boss-Skills durchlassen
             reader.ReadU8(); // unknown
             var damageType = reader.ReadVarInt();
             var specialFlags = ReadSpecialBytesBlock(reader, switchValue);

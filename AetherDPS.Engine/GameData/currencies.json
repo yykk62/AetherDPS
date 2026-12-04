@@ -1,0 +1,30 @@
+{
+ "source": "Währungen im Inventar (Gegenstände 930100001…930100099), entschlüsselt am 18.10.2026 aus einem Mitschnitt mit Paket-ABC und Raumzeit-Riss. Nur bestätigte Namen eintragen (Stand im Spiel mit der App vergleichen). Beobachtet: 930100001 sank beim Kauf beim Händler um 11 000, stieg bei der Quest-Abgabe um 78 000 und bei jedem Riss-Abschluss um 15 000; 930100003 stieg bei jedem Riss-Abschluss um 1 000 bis 3 000 (Summe = Erfolgs-Zähler 230111500); 930100031 steigt bei fast jedem Kill um 68 bis 526; 930100023 stieg im Riss um 2 500 je Abschluss. Bestätigt am 18.10.2026 mit dem Ressourcen-Fenster im Spiel (Stände stimmten überein): 930100031 Kinah 442 040, 930100001 Kinah (Gebunden) 318 000, 930100011 Ginsengmarke 155, 930100017 Phantomfragment 250, 930100003 Abysspunkte 9 161, 930100024 Daeva-Pass-Shop-Münze 31 500. „Kinah (Gesamt)“ im Spiel = Kinah + Kinah (Gebunden), gebundene werden zuerst verbraucht. Noch offen: 930100013 (4), 930100019 (7 490), 930100021 (3), 930100023 (46 329, +2 500 je Riss); Quna (782) steht nicht in diesen Paketen. Englische Namen nur, wo sie sicher sind.",
+ "names": {
+  "930100031": {
+   "de": "Kinah",
+   "en": "Kinah"
+  },
+  "930100001": {
+   "de": "Kinah (Gebunden)",
+   "en": "Kinah (Bound)"
+  },
+  "930100003": {
+   "de": "Abysspunkte",
+   "en": "Abyss Points"
+  },
+  "930100011": {
+   "de": "Ginsengmarke"
+  },
+  "930100017": {
+   "de": "Phantomfragment"
+  },
+  "930100024": {
+   "de": "Daeva-Pass-Shop-Münze"
+  }
+ },
+ "kinah": [
+  930100031,
+  930100001
+ ]
+}

@@ -16,6 +16,27 @@ public static class TimerIcons
     };
 }
 
+public static class TimerFormat
+{
+    /// <summary>
+    /// Restzeit, die nicht wie eine Uhrzeit aussieht (Kritik 19.10.: „20:23:16 um 21:00“ las sich wie zwei Uhrzeiten):
+    /// „4 T 20 Std.“, „1 Std. 24 Min.“, „41 Min.“, erst unter 10 Minuten mit Sekunden „7:12“.
+    /// </summary>
+    public static string Left(TimeSpan left) =>
+        left.TotalHours >= 24 ? Loc.T("time.days_hours", (int)left.TotalDays, left.Hours)
+        : left.TotalHours >= 1 ? Loc.T("time.hours_minutes", (int)left.TotalHours, left.Minutes)
+        : left.TotalMinutes >= 10 ? Loc.T("timer.minutes", (int)left.TotalMinutes)
+        : left.ToString(@"m\:ss");
+
+    /// <summary>Uhrzeit, mit Wochentag, wenn nicht heute.</summary>
+    public static string Clock(DateTime t, DateTime now) =>
+        t.Date == now.Date ? t.ToString("HH:mm", Loc.Culture) : t.ToString("ddd HH:mm", Loc.Culture);
+
+    /// <summary>Heute „um 02:00“, an anderen Tagen „Fr 21:00“.</summary>
+    public static string At(DateTime t, DateTime now) =>
+        t.Date == now.Date ? Loc.T("timer.at_time", Clock(t, now)) : Clock(t, now);
+}
+
 public sealed partial class TimerRow(TimersViewModel owner, TimerItem item) : ObservableObject
 {
     public TimerItem Item { get; } = item;
@@ -31,27 +52,70 @@ public sealed partial class TimerRow(TimersViewModel owner, TimerItem item) : Ob
     [ObservableProperty] private string at = "";
     [ObservableProperty] private bool isDue;
     [ObservableProperty] private bool isSoon;
+    /// <summary>Läuft gerade (Termin offen, Feldboss lebt) – grün, statt eines Countdowns bis zum Start.</summary>
+    [ObservableProperty] private bool isOpen;
     /// <summary>Countdown-Spur: füllt sich in der letzten Stunde vor dem Termin (0…100).</summary>
     [ObservableProperty] private double urgency;
     [ObservableProperty] private bool hasUrgency;
     [ObservableProperty] private string respawnMinutes = "";
 
+    /// <summary>Zustand in einem Wort: geschlossen, offen, tot, lebt, läuft, jetzt (Marke auf der Kachel).</summary>
+    [ObservableProperty] private string status = "";
+    /// <summary>Was der Countdown zählt: „öffnet in“, „schließt in“, „erscheint in“ …</summary>
+    [ObservableProperty] private string phase = "";
+    /// <summary>Wann, als Satz: „öffnet um 02:00“, „offen bis 02:45“ (Kachel und Pill).</summary>
+    [ObservableProperty] private string when = "";
+
+    /// <summary>Mehr als 12 Stunden weg – Kachel gedimmt, damit Nahes hervorsticht.</summary>
+    [ObservableProperty] private bool isFar;
+
+    /// <summary>Riss „öffnet“, andere Termine „beginnen“.</summary>
+    private bool IsRift => Item.Category == "Riss";
+
+    private static string Clock(DateTime t, DateTime now) => TimerFormat.Clock(t, now);
+    private static string Countdown(TimeSpan left) => TimerFormat.Left(left);
+
     public void Update(DateTime now)
     {
+        IsOpen = Item.Open && (Item.OpenUntil is not DateTime end || end > now);
+        if (Item.OpenUntil is DateTime until && IsOpen)
+        {
+            // Offen: Restzeit bis zum Schließen statt Countdown bis zum nächsten Termin
+            (IsDue, IsSoon, HasUrgency, Urgency) = (false, false, false, 0);
+            At = TimerFormat.At(until, now);
+            Remaining = Countdown(until - now);
+            Status = Loc.T("timer.state.open");
+            Phase = Loc.T("timer.phase.closes");
+            When = Loc.T("timer.when.open_until", Clock(until, now));
+            return;
+        }
         if (Item.DueAt is not DateTime due)
         {
+            // Feldboss lebt, Boss ohne Respawn-Zeit, eigener Timer noch nicht gestartet
             Remaining = Item.State ?? "–";
             At = "";
+            Phase = "";
+            When = "";
+            Status = IsOpen ? Loc.T("timer.state.alive") : NeedsRespawn ? Loc.T("timer.state.unknown") : "";
             return;
         }
         var left = due - now;
+        IsFar = left > TimeSpan.FromHours(12);
         IsDue = left <= TimeSpan.Zero;
         IsSoon = !IsDue && left <= TimeSpan.FromMinutes(10);
         HasUrgency = left <= TimeSpan.FromHours(1);
         Urgency = Math.Clamp(100 - left.TotalMinutes / 60 * 100, 0, 100);
-        At = due.Date == now.Date ? Loc.T("timer.at", due) : due.ToString("ddd HH:mm", Loc.Culture);
-        Remaining = IsDue ? Loc.T("timer.now") : left.TotalHours >= 24 ? Loc.T("time.days_hours", (int)left.TotalDays, left.Hours)
-            : left.TotalHours >= 1 ? left.ToString(@"h\:mm\:ss") : left.ToString(@"mm\:ss");
+        string clock = Clock(due, now);
+        At = TimerFormat.At(due, now);
+        Remaining = IsDue ? Loc.T("timer.now") : Countdown(left);
+        (Status, Phase, When) = Item.Kind switch
+        {
+            _ when IsDue => (Loc.T("timer.state.now"), "", Loc.T(IsRift ? "timer.when.opened" : "timer.when.started", clock)),
+            TimerKind.Schedule when IsRift => (Loc.T("timer.state.closed"), Loc.T("timer.phase.opens"), Loc.T("timer.when.opens", clock)),
+            TimerKind.Schedule => (Loc.T("timer.state.planned"), Loc.T("timer.phase.starts"), Loc.T("timer.when.starts", clock)),
+            TimerKind.Custom => (Loc.T("timer.state.running"), Loc.T("timer.phase.done"), Loc.T("timer.when.done", clock)),
+            _ => (Loc.T("timer.state.dead"), Loc.T("timer.phase.appears"), Loc.T("timer.when.appears", clock)),
+        };
     }
 
     [RelayCommand]
@@ -84,6 +148,11 @@ public sealed partial class ScheduleToggle : ObservableObject
 
     [ObservableProperty] private bool enabled;
     [ObservableProperty] private bool reminder;
+    [ObservableProperty] private bool showOpen;
+
+    /// <summary>Schalter „solange offen anzeigen“: nur in der Vorschau, nur mit bekannter Öffnungsdauer.</summary>
+    public bool CanShowOpen => owner.OpenPhasesAvailable && Entry.OpenMinutes > 0;
+    public string ShowOpenTip => Loc.T("timers.show_open_tip", Entry.OpenMinutes);
 
     public ScheduleToggle(TimersViewModel owner, ScheduleEntry entry)
     {
@@ -91,10 +160,12 @@ public sealed partial class ScheduleToggle : ObservableObject
         Entry = entry;
         enabled = entry.Enabled;
         reminder = entry.Reminder;
+        showOpen = entry.ShowOpen;
     }
 
     partial void OnEnabledChanged(bool value) => owner.UpdateSchedule(Entry, value, Reminder);
     partial void OnReminderChanged(bool value) => owner.UpdateSchedule(Entry, Enabled, value);
+    partial void OnShowOpenChanged(bool value) => owner.Service.SetScheduleShowOpen(Entry, value);
 }
 
 /// <summary>Ein Feldboss im Reiter „Timer“: Stern = im Overlay und mit Erinnerung.</summary>
@@ -114,21 +185,20 @@ public sealed partial class FieldBossRow(FieldBosses service, FieldBossInfo boss
         IsFavorite = view.Favorite;
         IsEstimated = view.Estimated || view.Status is FieldBossStatus.ProbablyUp or FieldBossStatus.Unknown;
         IsUp = view.Status is FieldBossStatus.Alive or FieldBossStatus.ProbablyUp;
-        At = view.Time is DateTime t && view.Status != FieldBossStatus.Unknown
-            ? (t.Date == now.Date ? t.ToString("HH:mm", Loc.Culture) : t.ToString("ddd HH:mm", Loc.Culture)) : "";
+        // Uhrzeit nur, wenn sie etwas sagt: beim Warten auf den Respawn („um 01:18“), nicht doppelt bei „lebt seit …“
+        At = view.Time is DateTime t && view.Status is FieldBossStatus.Respawning or FieldBossStatus.Scheduled
+            ? TimerFormat.At(t, now) : "";
         State = view.Status switch
         {
             FieldBossStatus.Alive => view.Time is DateTime since ? Loc.T("fb.alive_since", since) : Loc.T("fb.alive"),
             FieldBossStatus.Respawning or FieldBossStatus.Scheduled when view.Time is DateTime due =>
                 Left(due - now) + (view.Estimated ? " ~" : ""),
             FieldBossStatus.ProbablyUp => Loc.T("fb.probably_up"),
-            _ => Loc.T("fb.unknown"),
+            _ => "–",   // noch keine Daten: der Hinweis „Karte öffnen“ steht einmal über der Liste
         };
     }
 
-    private static string Left(TimeSpan left) =>
-        left.TotalHours >= 24 ? Loc.T("time.days_hours", (int)left.TotalDays, left.Hours)
-        : left.TotalHours >= 1 ? left.ToString(@"h\:mm\:ss") : left.ToString(@"mm\:ss");
+    private static string Left(TimeSpan left) => TimerFormat.Left(left);
 
     [RelayCommand]
     private void ToggleFavorite() => service.SetFavorite(Boss.Npc, !IsFavorite);
@@ -158,6 +228,9 @@ public sealed partial class TimersViewModel : ObservableObject
 
     public ObservableCollection<TimerRow> Rows { get; } = [];
     public ObservableCollection<ScheduleToggle> Schedules { get; } = [];
+
+    /// <summary>Kein Timer aktiv – „Als Nächstes“ zeigt dann einen Hinweis.</summary>
+    [ObservableProperty] private bool isEmpty;
 
     [ObservableProperty] private string newName = "";
     [ObservableProperty] private string newMinutes = "";
@@ -206,6 +279,7 @@ public sealed partial class TimersViewModel : ObservableObject
     {
         Rows.Clear();
         foreach (var item in timers.Items().OrderBy(i => i.DueAt ?? DateTime.MaxValue)) Rows.Add(new TimerRow(this, item));
+        IsEmpty = Rows.Count == 0;
         BuildFieldBosses();
         Tick();
     }
@@ -220,13 +294,46 @@ public sealed partial class TimersViewModel : ObservableObject
     {
         var now = DateTime.Now;
         // Termin vorbei → nächsten Termin neu berechnen
-        if (Rows.Any(r => r.Item.Kind == TimerKind.Schedule && r.Item.DueAt is DateTime due && due <= now))
+        if (NeedsRebuild(Rows, now))
         {
             Rebuild();
             return;
         }
         foreach (var row in Rows) row.Update(now);
         UpdateFieldBosses(now);
+    }
+
+    /// <summary>Termin begonnen (Countdown bei 0) oder Öffnung vorbei → Liste neu berechnen.</summary>
+    internal static bool NeedsRebuild(IEnumerable<TimerRow> rows, DateTime now) =>
+        rows.Any(r => r.Item.Kind == TimerKind.Schedule && (r.Item.OpenUntil is DateTime until ? until <= now : r.Item.DueAt is DateTime due && due <= now));
+
+    /// <summary>Vorschau: offene Termine weiter zeigen und Einblendung beim Start (siehe TimerService.OpenPhases).</summary>
+    public bool OpenPhasesAvailable => timers.OpenPhases;
+
+    /// <summary>Global: Termine anzeigen, solange sie offen sind (je Termin abwählbar).</summary>
+    public bool ShowOpen
+    {
+        get => timers.Settings.OverlayShowOpen;
+        set
+        {
+            if (timers.Settings.OverlayShowOpen == value) return;
+            timers.Settings.OverlayShowOpen = value;
+            timers.Save();
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Kurze Einblendung in der Bildschirmmitte, wenn etwas beginnt.</summary>
+    public bool StartBanner
+    {
+        get => timers.Settings.StartBanner;
+        set
+        {
+            if (timers.Settings.StartBanner == value) return;
+            timers.Settings.StartBanner = value;
+            timers.SaveQuiet();
+            OnPropertyChanged();
+        }
     }
 
     // Eltnen und Morheim gibt es in der EU noch nicht – erscheinen erst, wenn der Server sie schickt.

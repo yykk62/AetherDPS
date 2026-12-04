@@ -24,8 +24,10 @@ public partial class MainWindow : Window, IPlaceableOverlay
         ApplyOpacity();
         settings.SettingsChanged += (_, _) => Dispatcher.UIThread.Post(ApplyOpacity);
 
-        // Verschieben läuft über den Platzierungsmodus (alle Overlays zusammen), das Schloss ist nur noch Klick-durch
+        // Verschieben: mit der Maus ziehen (aus mit „Overlays an fester Position“) oder im Platzierungsmodus;
+        // das Schloss ist Klick-durch. Der rechte Rand bleibt zum Breiterziehen.
         ClickThrough.NeverActivate(this);
+        OverlayDrag.Attach(this, allowed: () => !IsClickThrough, moved: SaveBounds, skip: e => e.GetPosition(this).X >= Bounds.Width - 8);
         ClickThroughButton.IsCheckedChanged += (_, _) => SetClickThrough(ClickThroughButton.IsChecked == true);
         lockTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(60), DispatcherPriority.Input, (_, _) => UpdateLockHover());
         Closing += (_, _) => SaveBounds();

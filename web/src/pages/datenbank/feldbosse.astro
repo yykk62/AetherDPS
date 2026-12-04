@@ -1,46 +1,80 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
+import Icon from '../../components/Icon.astro';
 import { t } from '../../i18n';
-import { fieldBosses } from '../../lib/gamedata';
+import { euServers, fieldBosses, mapKeyOf, type FieldBoss } from '../../lib/gamedata';
 import { describe } from '../../lib/schedule';
 
-const maps = fieldBosses();
+// Fraktion je Gebiet: World_L_* sind Elyos-Gebiete, World_D_* Asmodier, Abyss_* beide.
+const faction = (key: string) => (key.startsWith('World_L') ? 'elyos' : key.startsWith('World_D') ? 'asmodian' : 'abyss');
+// Derselbe Boss an mehreren Orten (z. B. Wächtergott Nahma) wird eine Zeile mit allen Orten.
+const group = (bosses: FieldBoss[]) => {
+  const rows: (FieldBoss & { slots: number[] })[] = [];
+  for (const b of bosses) {
+    const same = rows.find((r) => r.name === b.name && JSON.stringify(r.fixed) === JSON.stringify(b.fixed));
+    if (same) same.slots.push(b.slot);
+    else rows.push({ ...b, slots: [b.slot] });
+  }
+  return rows;
+};
+const maps = fieldBosses().map((m) => ({ ...m, rows: group(m.bosses), faction: faction(m.key), tiles: mapKeyOf(m.key) }));
+const servers = euServers();
 const duration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} Std.${min % 60 ? ` ${min % 60} Min.` : ''}` : `${min} Min.`);
 ---
-<Base title={t('db.fieldbosses')} description="Alle Feldbosse in AION 2 je Gebiet, mit Respawn-Zeiten und festen Abyss-Zeiten.">
-  <div class="wrap">
-    <PageHead image="/img/feldbosse.webp" eyebrow={t('db.title')} title={t('db.fieldbosses')} lead={t('db.fieldbossesText')}>
-      <p class="muted small">Die genauen Respawn-Zeiten schickt der Server, sobald du im Spiel die Karte öffnest. Die App merkt sie sich und zeigt sie als Timer über dem Spiel.</p>
-    </PageHead>
+<Base title={t('db.fieldbosses')} description="Alle Feldbosse in AION 2 je Gebiet auf der Karte, mit festen Zeiten der Abyss-Bosse und bekannten Respawn-Zeiten.">
+  <PageHead image="/img/feldbosse.webp" title={t('db.fieldbosses')} lead={t('db.fieldbossesLead')} back={{ href: '/datenbank', label: t('db.title') }} />
 
-    <nav class="jump">
-      {maps.map((m) => <a class="tag" href={`#map-${m.id}`}>{m.name}</a>)}
-    </nav>
+  <div class="wrap">
+    <div class="bar">
+      <div class="seg" role="group" aria-label={t('world.faction')} id="faction">
+        <button type="button" data-faction="elyos">{t('world.elyos')}</button>
+        <button type="button" data-faction="asmodian">{t('world.asmodian')}</button>
+        <button type="button" data-faction="abyss">{t('world.abyss')}</button>
+      </div>
+      <label class="server">
+        <span class="small muted">{t('db.liveServer')}</span>
+        <select id="server">
+          <option value="">{t('db.liveNone')}</option>
+          <optgroup label={t('world.elyos')}>{servers.elyos.map((s) => <option value={s.id}>{s.name}</option>)}</optgroup>
+          <optgroup label={t('world.asmodian')}>{servers.asmodian.map((s) => <option value={s.id}>{s.name}</option>)}</optgroup>
+        </select>
+      </label>
+    </div>
+    <p class="app small secondary"><Icon name="bell" size={24} /> <span id="live-status">{t('db.fieldbossesApp')}</span></p>
 
     {maps.map((m) => (
-      <section class="section" id={`map-${m.id}`}>
-        <h2>{m.name} <span class="muted small">{m.bosses.length} Bosse</span></h2>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>{t('db.boss')}</th><th>{t('db.respawn')}</th><th></th></tr></thead>
-            <tbody>
-              {m.bosses.map((b) => (
-                <tr>
-                  <td>{b.name}</td>
-                  <td>
-                    {b.fixed ? <span class="tag gold">{describe(b.fixed)}</span> : b.respawn ? duration(b.respawn) : <span class="muted">{t('common.unknown')}</span>}
-                  </td>
-                  <td class="kill">
-                    {b.respawn && !b.fixed && (
-                      <button class="btn ghost small" data-respawn={b.respawn}>{t('db.killed')}</button>
-                    )}
-                    <span class="back muted small"></span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <section class="region" data-faction={m.faction} data-map={m.tiles ?? ''} id={`map-${m.id}`}>
+        <div class="sec-head">
+          <h2>{m.name}</h2>
+          <span class="aside">{t('db.bossCount', m.rows.length)}</span>
+        </div>
+        <div class:list={['region-body', { 'no-map': !m.tiles }]}>
+          {m.tiles && (
+            <div class="map-box">
+              <canvas aria-label={t('world.mapLabel')}></canvas>
+              <p class="map-legend small"><span><span class="num mini"></span>{t('db.legendBoss')}</span><span><span class="num mini fixed"></span>{t('db.legendFixed')}</span><span class="lg-live" hidden><span class="num mini up"></span>{t('db.liveAlive')}</span><span class="lg-live" hidden><span class="num mini due"></span>{t('db.liveDue')}</span></p>
+              <div class="map-zoom"><button type="button" data-zoom="in" aria-label={t('world.zoomIn')}>+</button><button type="button" data-zoom="out" aria-label={t('world.zoomOut')}>−</button><button type="button" data-zoom="fit" aria-label={t('world.fit')}>⤢</button></div>
+            </div>
+          )}
+          <ol class="bosses">
+            {m.rows.map((b, i) => (
+              <li class="boss" data-slots={b.slots.join(' ')} data-n={i + 1}>
+                <span class:list={['num', { fixed: b.fixed }]}>{i + 1}</span>
+                <span class="boss-name">
+                  <strong>{b.name}</strong>
+                  {b.slots.length > 1 && <span class="small muted">{t('db.places', b.slots.length)}</span>}
+                  {b.fixed && <span class="small muted">{describe(b.fixed)} {t('common.oclock')}</span>}
+                  {b.respawn && !b.fixed && <span class="small muted">{t('db.respawnAfter', duration(b.respawn))}</span>}
+                  <span class="live" hidden></span>
+                </span>
+                {b.fixed && <span class="when" data-schedule={JSON.stringify(b.fixed)}></span>}
+                {b.respawn && !b.fixed && (
+                  <span class="when"><button type="button" class="btn quiet small" data-respawn={b.respawn}>{t('db.killed')}</button></span>
+                )}
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
     ))}
@@ -49,17 +83,189 @@ const duration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} Std.${mi
 
 <script>
   import { t } from '../../i18n';
+  import { next } from '../../lib/schedule';
+  import { dayAndTime, untilText } from '../../lib/timeline';
+  import { WorldMap, loadWorld, loadFaction, saveFaction, type Faction, type MapPoint } from '../../lib/worldmap';
+
+  const sections = [...document.querySelectorAll<HTMLElement>('.region')];
+  const factionButtons = [...document.querySelectorAll<HTMLButtonElement>('#faction button')];
+  const maps = new Map<HTMLElement, WorldMap>();
+  const markers = new Map<HTMLElement, MapPoint[]>();   // Zeile → ihre Marken (für die Live-Farben)
+  const world = loadWorld();
+
+  /** Karte eines Gebiets erst anlegen, wenn es sichtbar wird. */
+  async function ensureMap(section: HTMLElement) {
+    const key = section.dataset.map;
+    if (!key || maps.has(section)) return;
+    const canvas = section.querySelector('canvas')!;
+    const map = new WorldMap(canvas);
+    maps.set(section, map);
+    const data = await world;
+    map.setMap(data.maps.find((m) => m.key === key)!);
+    const rows = [...section.querySelectorAll<HTMLElement>('.boss')];
+    const list = data.bosses[key] ?? [];
+    const byRow = new Map<HTMLElement, MapPoint[]>();
+    const points = rows.flatMap((row) => {
+      const fixed = row.querySelector('.num.fixed');
+      const mine = row.dataset.slots!.split(' ').flatMap((slot) => {
+        const b = list.find((x) => String(x.slot) === slot);
+        return b ? [{ x: b.x, y: b.y, r: 11, color: fixed ? '#a898ff' : '#f1eadb', label: row.dataset.n, title: `${row.dataset.n}. ${b.name}`, data: row } as MapPoint] : [];
+      });
+      byRow.set(row, mine);
+      markers.set(row, mine);
+      return mine;
+    });
+    map.setPoints(points);
+    map.fitPoints(points);
+    if (live) paintLive();   // Live-Stand kam vor der Karte
+    // Weiches Ende nur, wenn die Liste wirklich scrollt
+    const ol = section.querySelector<HTMLElement>('.bosses')!;
+    ol.classList.toggle('fade-scroll', ol.scrollHeight > ol.clientHeight + 4);
+    map.onHover = (p) => rows.forEach((r) => r.classList.toggle('hot', p?.data === r));
+    map.onPick = (p) => { if (p) (p.data as HTMLElement).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+    for (const row of rows) {
+      row.addEventListener('mouseenter', () => map.highlight(byRow.get(row)?.[0] ?? null));
+      row.addEventListener('mouseleave', () => map.highlight(null));
+    }
+    for (const b of section.querySelectorAll<HTMLButtonElement>('[data-zoom]'))
+      b.addEventListener('click', () => (b.dataset.zoom === 'fit' ? map.fitPoints(points) : map.zoomBy(b.dataset.zoom === 'in' ? 1.5 : 1 / 1.5)));
+  }
+
+  function setFaction(f: Faction) {
+    saveFaction(f);
+    for (const b of factionButtons) b.setAttribute('aria-pressed', String(b.dataset.faction === f));
+    for (const s of sections) {
+      s.hidden = s.dataset.faction !== f;
+      if (!s.hidden) void ensureMap(s);
+    }
+  }
+  for (const b of factionButtons) b.addEventListener('click', () => setFaction(b.dataset.faction as Faction));
+  setFaction(loadFaction());
+
+  // ---------- Live-Stand je Server ----------
+  const API = '';   // Live-Stand-Dienst abgeschaltet (Projektende)
+  const serverSelect = document.getElementById('server') as HTMLSelectElement;
+  const liveStatus = document.getElementById('live-status')!;
+  const defaultStatus = liveStatus.textContent ?? '';
+  const SERVER_KEY = 'aetherdps.server';
+  type LiveBoss = { slot: number; alive: boolean; time: number; seen: number };
+  let live: Map<number, LiveBoss> | null = null;
+
+  function linkedServer(): string {
+    try {
+      const own = localStorage.getItem(SERVER_KEY);
+      if (own) return own;
+      const char = JSON.parse(localStorage.getItem('aetherdps.character') ?? 'null') as { server?: number } | null;
+      return char?.server ? String(char.server) : '';
+    } catch { return ''; }
+  }
+
+  function paintLive() {
+    const now = Date.now();
+    for (const row of document.querySelectorAll<HTMLElement>('.boss')) {
+      const out = row.querySelector<HTMLElement>('.live')!;
+      const states = live ? row.dataset.slots!.split(' ').map((s) => live!.get(Number(s))).filter((x): x is LiveBoss => !!x) : [];
+      const alive = states.some((s) => s.alive);
+      const next = states.filter((s) => !s.alive && s.time * 1000 > now).map((s) => s.time * 1000).sort((a, b) => a - b)[0];
+      const due = !alive && !next && states.some((s) => !s.alive && s.time > 0);
+      out.hidden = !states.length;
+      out.className = `live${alive ? ' up' : due ? ' due' : ''}`;
+      out.textContent = alive ? t('db.liveAlive') : next ? `${t('db.liveBack')} ${dayAndTime(next, now)}` : due ? t('db.liveDue') : '';
+      const color = !states.length ? null : alive ? '#6fd08c' : due ? '#f09a4e' : '#5e5677';
+      for (const p of markers.get(row) ?? []) p.color = color ?? (row.querySelector('.num.fixed') ? '#a898ff' : '#f1eadb');
+    }
+    for (const map of maps.values()) map.draw();
+    for (const l of document.querySelectorAll<HTMLElement>('.lg-live')) l.hidden = !live;
+  }
+
+  async function loadLive() {
+    const server = serverSelect.value;
+    try { if (server) localStorage.setItem(SERVER_KEY, server); else localStorage.removeItem(SERVER_KEY); } catch { /* gesperrt */ }
+    live = null;
+    liveStatus.textContent = defaultStatus;
+    if (server) {
+      try {
+        const res = await fetch(`${API}/v1/fieldbosses?server=${encodeURIComponent(server)}`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        const body = res.ok ? ((await res.json()) as { bosses: LiveBoss[] }) : null;
+        if (body && body.bosses.length) {
+          live = new Map(body.bosses.map((b) => [b.slot, b]));
+          const seen = Math.max(...body.bosses.map((b) => b.seen)) * 1000;
+          liveStatus.textContent = t('db.liveFrom', dayAndTime(seen, Date.now()));
+        } else liveStatus.textContent = t('db.liveEmpty');
+      } catch {
+        liveStatus.textContent = defaultStatus;
+      }
+    }
+    paintLive();
+  }
+  serverSelect.value = linkedServer();
+  serverSelect.addEventListener('change', loadLive);
+  void loadLive();
+  setInterval(paintLive, 30_000);
+
+  // Feste Zeiten: nächster Termin mit Countdown
+  const fixed = [...document.querySelectorAll<HTMLElement>('[data-schedule]')];
+  function tick() {
+    const now = Date.now();
+    for (const el of fixed) {
+      const n = next(JSON.parse(el.dataset.schedule!), now);
+      if (!n) continue;
+      el.classList.toggle('live', n.live);
+      if (n.live) el.replaceChildren(t('timer.running'));
+      else el.replaceChildren(
+        Object.assign(document.createElement('span'), { textContent: dayAndTime(n.at, now) }),
+        Object.assign(document.createElement('span'), { className: 'muted', textContent: untilText(n.at - now) }));
+    }
+  }
+  tick();
+  setInterval(tick, 30_000);
+
+  // Bekannter Respawn: „Gerade gelegt“ rechnet die Rückkehr aus
   const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-respawn]'))
     btn.addEventListener('click', () => {
       const at = Date.now() + Number(btn.dataset.respawn) * 60_000;
-      btn.nextElementSibling!.textContent = t('db.backAt', `${time.format(at)} Uhr`);
+      btn.replaceWith(Object.assign(document.createElement('span'), { className: 'back', textContent: t('db.backAt', `${time.format(at)} ${t('common.oclock')}`) }));
     });
 </script>
 
 <style>
-  .jump { display: flex; flex-wrap: wrap; gap: 6px; }
-  .jump a:hover { text-decoration: none; background: var(--gold-dim); color: var(--gold-2); }
-  .kill { white-space: nowrap; text-align: right; }
-  .kill .back { margin-left: 8px; }
+  .bar { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin: 12px 0 8px; }
+  .app { display: flex; gap: 10px; align-items: center; margin: 8px 0 0; }
+  .region { margin: 40px 0 56px; }
+  .region-body { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; align-items: start; }
+  .region-body.no-map { grid-template-columns: 1fr; }
+  .map-box { height: clamp(380px, 62vh, 620px); }
+  .bosses { list-style: none; margin: 0; padding: 0 6px 0 0; max-height: clamp(380px, 62vh, 620px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--stone-600) transparent; }
+  .no-map .bosses { max-height: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 0 28px; padding: 0; }
+  .boss { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; padding: 9px 6px; border-bottom: 1px solid var(--line); border-radius: var(--r-ctl); }
+  .boss.hot, .boss:hover { background: rgba(255, 255, 255, 0.04); }
+  .num {
+    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 0.85rem; font-weight: 600;
+    background: var(--parch-100); color: var(--stone-900);
+  }
+  .num.fixed { background: var(--aether-400); }
+  .boss-name { display: grid; line-height: 1.3; min-width: 0; }
+  .boss-name strong { font-weight: 600; }
+  .map-legend { position: absolute; left: 10px; bottom: 10px; z-index: 2; margin: 0; display: flex; gap: 14px; padding: 5px 10px; border-radius: var(--r-ctl); background: rgba(23, 20, 31, 0.85); color: var(--text-2); }
+  .map-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+  .num.mini { width: 12px; height: 12px; }
+  .num.mini.up { background: var(--life-400); }
+  .num.mini.due { background: var(--ember-400); }
+  .boss-name strong { overflow-wrap: normal; }
+  .server { display: grid; gap: 4px; margin-left: auto; }
+  .live { font-size: 0.85rem; color: var(--muted); }
+  .live::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--stone-500); }
+  .live.up { color: var(--life-400); }
+  .live.up::before { background: var(--life-400); }
+  .live.due { color: var(--ember-400); }
+  .live.due::before { background: var(--ember-400); }
+  .when { flex: none; display: grid; justify-items: end; text-align: right; font-size: 0.88rem; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
+  .when.live { color: var(--phase); font-weight: 600; }
+  .when :global(.back) { color: var(--parch-50); }
+  @media (max-width: 900px) {
+    .region-body { grid-template-columns: 1fr; }
+    .map-box { height: 52vh; }
+    .bosses { max-height: none; overflow: visible; padding: 0; }
+  }
 </style>

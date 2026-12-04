@@ -6,11 +6,11 @@
              x:Class="AetherDPS.App.Views.ProfileView"
              x:DataType="vm:ProfileViewModel">
 
-  <!-- Daevas › Profil (Daten von NCSOFT): Suche oben, dann Kopf mit Kampfkraft, die Ausrüstung als
-       Mulde mit großen Kacheln in Seltenheitsfarbe und daneben die Details des gewählten Teils;
-       darunter Werte, Daevanion, Titel und Skills auf dem Rahmen. -->
+  <!-- Daevas › Profil (Daten von NCSOFT): Suche oben, darunter Gruppen: Charakter (Kopf mit Kampfkraft,
+       beim eigenen der Verlauf), Ausrüstung (große Kacheln in Seltenheitsfarbe, daneben die Details des
+       gewählten Teils), Werte, Daevanion und Titel nebeneinander, Skills. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="20" Margin="32,10,32,28">
+    <StackPanel Spacing="16" Margin="24,12,24,28">
 
       <!-- Suche -->
       <StackPanel Spacing="8">
@@ -48,8 +48,10 @@
         <TextBlock Classes="lead" Text="{l:T profile.unknown_self}" TextWrapping="Wrap" />
       </StackPanel>
 
-      <!-- Kopf -->
-      <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasProfile}">
+      <!-- Gruppe „Charakter“: Kopf, beim eigenen Charakter darunter der Verlauf -->
+      <Border Classes="panel" IsVisible="{Binding HasProfile}" Padding="20,18,24,18">
+      <StackPanel Spacing="18">
+      <Grid ColumnDefinitions="Auto,*,Auto">
         <Border Width="88" Height="88" CornerRadius="{DynamicResource Radius.Well}" Background="{DynamicResource Surface.WellDeep}" ClipToBounds="True" Margin="0,0,18,0" VerticalAlignment="Top">
           <Image Source="{Binding Portrait}" Stretch="UniformToFill" />
         </Border>
@@ -84,6 +86,7 @@
       </Grid>
 
       <!-- Dein Verlauf (nur beim eigenen Charakter) -->
+      <Border Classes="rule" IsVisible="{Binding IsSelf}" />
       <Grid ColumnDefinitions="*,36,*" IsVisible="{Binding IsSelf}">
         <StackPanel Spacing="6">
           <Grid ColumnDefinitions="*,Auto">
@@ -105,15 +108,20 @@
         </StackPanel>
       </Grid>
       <TextBlock Classes="small muted" Text="{Binding Progress.Caption}" IsVisible="{Binding IsSelf}" Margin="0,-10,0,0" />
+      </StackPanel>
+      </Border>
 
-      <!-- Ausrüstung: Mulde mit großen Kacheln, Details daneben -->
-      <Grid ColumnDefinitions="*,20,300" IsVisible="{Binding HasProfile}">
-        <Border Classes="well">
+      <!-- Gruppe „Ausrüstung“: große Kacheln, Details daneben -->
+      <Border Classes="panel" IsVisible="{Binding HasProfile}">
+      <StackPanel>
+        <Grid Classes="panelhead" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
+          <Image Source="{l:Icon helmet, Size=20}" />
+          <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T profile.gear}" />
+          <TextBlock Grid.Column="2" Classes="small muted" Text="{Binding PrefetchText}" VerticalAlignment="Center" />
+        </Grid>
+      <Grid ColumnDefinitions="*,24,300">
+        <Border>
           <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="section" Text="{l:T profile.gear}" />
-              <TextBlock Grid.Column="1" Classes="small muted" Text="{Binding PrefetchText}" VerticalAlignment="Center" />
-            </Grid>
             <Grid ColumnDefinitions="*,12,*">
               <ItemsControl ItemsSource="{Binding Armor}">
                 <ItemsControl.ItemTemplate>
@@ -187,11 +195,16 @@
           </Border>
         </StackPanel>
       </Grid>
+      </StackPanel>
+      </Border>
 
-      <!-- Werte -->
-      <StackPanel Spacing="6" IsVisible="{Binding HasProfile}">
-        <TextBlock Classes="section" Text="{l:T profile.stats}" />
-        <Border Classes="framerule" />
+      <!-- Gruppe „Werte“ -->
+      <Border Classes="panel" IsVisible="{Binding HasProfile}">
+      <StackPanel Spacing="6">
+        <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+          <Image Source="{l:Icon bars, Size=20}" />
+          <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T profile.stats}" />
+        </Grid>
         <Grid ColumnDefinitions="*,36,*" Margin="0,6,0,0">
           <ItemsControl ItemsSource="{Binding BaseStats}">
             <ItemsControl.ItemTemplate>
@@ -221,12 +234,16 @@
           </ItemsControl>
         </Grid>
       </StackPanel>
+      </Border>
 
-      <!-- Daevanion + Titel -->
-      <Grid ColumnDefinitions="*,36,*" IsVisible="{Binding HasProfile}">
+      <!-- Gruppen „Daevanion“ und „Titel“ nebeneinander -->
+      <Grid ColumnDefinitions="*,16,*" IsVisible="{Binding HasProfile}">
+        <Border Classes="panel">
         <StackPanel Spacing="6">
-          <TextBlock Classes="section" Text="{l:T profile.daevanion}" />
-          <Border Classes="framerule" />
+          <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+          <Image Source="{l:Icon wings, Size=20}" />
+          <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T profile.daevanion}" />
+        </Grid>
           <ItemsControl ItemsSource="{Binding Boards}" Margin="0,6,0,0">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:BoardRow">
@@ -242,9 +259,13 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-        <StackPanel Grid.Column="2" Spacing="6">
-          <TextBlock Classes="section" Text="{l:T profile.titles}" />
-          <Border Classes="framerule" />
+        </Border>
+        <Border Grid.Column="2" Classes="panel">
+        <StackPanel Spacing="6">
+          <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+          <Image Source="{l:Icon trophy, Size=20}" />
+          <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T profile.titles}" />
+        </Grid>
           <ItemsControl ItemsSource="{Binding Titles}" Margin="0,6,0,0">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:TitleRow">
@@ -260,12 +281,16 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+        </Border>
       </Grid>
 
-      <!-- Skills -->
-      <StackPanel Spacing="6" IsVisible="{Binding HasProfile}">
-        <TextBlock Classes="section" Text="{l:T profile.skills}" />
-        <Border Classes="framerule" />
+      <!-- Gruppe „Skills“ -->
+      <Border Classes="panel" IsVisible="{Binding HasProfile}">
+      <StackPanel Spacing="6">
+        <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+          <Image Source="{l:Icon bolt, Size=20}" />
+          <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T profile.skills}" />
+        </Grid>
         <ItemsControl ItemsSource="{Binding SkillGroups}" Margin="0,6,0,0">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:SkillGroup">
@@ -295,6 +320,7 @@
         </ItemsControl>
         <TextBlock Classes="small muted" Text="{l:T profile.slot_note}" TextWrapping="Wrap" ToolTip.Tip="{l:T profile.slot_note_tip}" Margin="0,8,0,0" />
       </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 

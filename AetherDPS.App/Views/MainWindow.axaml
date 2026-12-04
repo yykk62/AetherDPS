@@ -219,7 +219,7 @@
     </StackPanel>
 
     <!-- Schloss: Klicks gehen ins Spiel. Immer sichtbar und auch im gesperrten Zustand klickbar (Hover-Timer im Code).
-         Verschoben wird über den Platzierungsmodus (Knopf mit dem Griff oder Kürzel). -->
+         Verschoben wird mit der Maus (OverlayDrag) oder im Platzierungsmodus (Knopf mit dem Griff oder Kürzel). -->
     <ToggleButton Classes="ovl" Name="ClickThroughButton" ToolTip.Tip="{l:T header.clickthrough}" AutomationProperties.Name="Sperren"
                   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,0,0">
       <Panel>

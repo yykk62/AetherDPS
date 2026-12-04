@@ -1,231 +1,204 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import Divider from '../components/Divider.astro';
+import Timeline from '../components/Timeline.astro';
 import { t } from '../i18n';
+import { timelineRows } from '../lib/timeline-data';
 
 const DOWNLOAD = 'https://github.com/yykk62/AetherDPS/releases/latest';
+const DISCORD = 'https://discord.gg/xExgsyDEP2';
 
-// Icons: eigenes Emblem-Set (assets/brand, public/gen/brand)
-const web = [
-  ['hourglass', t('nav.timer'), 'Risse, Weltbosse, Shugofesta und Abyss live in deiner Ortszeit.', '/timer'],
-  ['checklist', t('nav.checklist'), 'Tägliches und Wöchentliches für Main und Twinks, setzt sich selbst zurück.', '/checkliste'],
-  ['cheatsheet', t('nav.cheatsheet'), 'Leveling, Level 45, Währungen und Abyss auf einen Blick.', '/cheat-sheet'],
-  ['dragon', t('db.fieldbosses'), 'Alle Feldbosse je Gebiet mit Respawn und festen Zeiten.', '/datenbank/feldbosse'],
-  ['paw', t('db.pets'), 'Alle Pets mit Gattung, Gebiet und dem Monster, das die Seele droppt.', '/datenbank/pets'],
-  ['book', t('nav.guides'), 'Anleitungen rund um AION 2 und AetherDPS.', '/guides'],
+// Die App in vier Bildern, jeweils mit dem, was man damit gewinnt (Abgleich mit ~30 Tools am 15.10.2026, bewusst ohne „als einziger“).
+const features = [
+  {
+    img: '/gen/media/overlay.gif', w: 520, h: 486, alt: 'Live-Meter im Bosskampf mit Lebens- und Stagger-Balken',
+    title: 'Live-Meter mit Stagger je Spieler',
+    text: 'Über dem Spiel siehst du Boss-Leben, Stagger, Schaden und DPS deiner Gruppe. Nach jeder Stagger-Phase steht da, ob sie geklappt hat und wer wie viel beigetragen hat. Schluss mit „wer hat nicht gestaggert?“.',
+  },
+  {
+    img: '/gen/media/popups.png', w: 1600, h: 653, alt: 'Hinweise „Neu in der Gruppe“ und „Stagger verfehlt“',
+    title: 'Neu in der Gruppe',
+    text: 'Tritt jemand bei, erscheinen sofort Kampfkraft, Gear Score, Verzauberung und Waffe. Ein Klick öffnet das ganze Profil, ohne die Seite von NCSOFT aufzurufen.',
+  },
+  {
+    img: '/gen/media/radar.gif', w: 460, h: 644, alt: 'Pet-Radar unterwegs: die Karte folgt dir, Entfernungen laufen mit',
+    title: 'Das Pet-Radar liegt auf deiner Karte',
+    text: 'Öffnest du im Spiel die Karte, liegt das Radar genau darüber. Es folgt dir live, auch im Flug, und zeigt die Pets, die dir noch fehlen, mit Entfernung, Richtung und dem Monster, das die Seele droppt.',
+  },
+  {
+    img: '/img/app-connection.webp', w: 1060, h: 740, alt: 'Verbindung prüfen: Ping-Verlauf mit Lag-Spitze',
+    title: 'Warum laggt es?',
+    text: 'Verbindung prüfen sagt dir, ob es an deinem Heimnetz, deinem Internetanbieter oder am Spielserver liegt. Der Ping wird direkt aus der Spielverbindung gemessen.',
+  },
 ];
 
-const app = [
-  ['swords', 'Live-DPS-Meter', 'Boss mit Lebens- und Stagger-Balken, Schaden, DPS und Anteil deiner Gruppe, Skills mit echten Skill-Bildern.'],
-  ['trophy', 'Urteil nach dem Lauf', 'Neue Bestzeit? Mehr DPS als sonst? Verglichen mit deinen Läufen derselben Kategorie, dazu die Kampfanalyse je Spieler.'],
-  ['helmet', 'Profil mit Verlauf', 'Ausrüstung, Werte, Daevanion und Skills ohne laufendes Spiel, dazu der Verlauf deiner Kampfkraft.'],
-  ['group', 'Neu in der Gruppe', 'Tritt jemand bei, siehst du sofort Kampfkraft, Gear Score und Waffe.'],
-  ['compass', 'Pet-Radar', 'Die fehlenden Pets in deiner Nähe als Minimap mit Entfernung und Richtung.'],
-  ['bell', 'Timer-Pills', 'Echte Respawn-Zeiten der Feldbosse direkt vom Server, frei über dem Spiel platziert.'],
-  ['signal', 'Verbindung', 'Ping-Verlauf und Lag-Spitzen: liegt es an dir, am Anbieter oder am Spielserver?'],
-  ['globe', '10 Sprachen', 'Oberfläche, Skills, Monster und Dungeons in deiner Sprache. Updates kommen von selbst.'],
+const more = [
+  ['trophy', 'Läufe und Bestzeiten', 'Jeder Dungeon mit Boss-Zeiten, Vergleich mit deinem Schnitt und Kampfanalyse, als Bild für Discord.'],
+  ['bell', 'Feldboss-Timer', 'Echte Respawn-Zeiten vom Server als kleine Pills über dem Spiel.'],
+  ['patch', 'Ehrlich nach Patches', 'Versteht der Meter das Spiel nach einem Patch nicht mehr, sagt er es, statt falsche Zahlen zu zeigen.'],
+  ['lock', 'Deine Daten bleiben bei dir', 'Keine Uploads, keine Bestenliste, kein Konto. Kämpfe und Namen deiner Mitspieler verlassen nie deinen PC.'],
 ];
 
-// Rundgang durch die App: Bilder aus docs/media (README-Bilder, tools/readme-media.py)
-const tour = [
-  ['jetzt', 'Jetzt', 'hero.png', 'Nach dem Lauf: das Urteil, deine DPS und Zeit auf einer Messlatte gegen deine früheren Läufe, daneben, was als Nächstes ansteht.'],
-  ['kaempfe', 'Kämpfe', 'runs.png', 'Alle Läufe nach Tagen mit Bestzeit, Boss-Zeiten und Kampfanalyse. Als Bild oder Text für Discord kopieren.'],
-  ['profil', 'Profil', 'profile.png', 'Dein Charakter oder jeder andere auf einem EU-Server: Ausrüstung, Werte und der Verlauf deiner Kampfkraft.'],
-  ['pets', 'Pets', 'pets.png', 'Alle Pets mit deiner Stufe und ihren Spawnpunkten auf der Karte.'],
-  ['timer', 'Timer', 'timers.png', 'Feldbosse mit echten Respawn-Zeiten vom Server, Risse, Belagerung und eigene Countdowns.'],
-  ['verbindung', 'Verbindung', 'connection.png', 'Ping-Verlauf mit Lag-Spitzen und der Antwort, woran es liegt.'],
-];
-
-// Was AetherDPS von anderen Metern abhebt (Abgleich mit ~30 Tools am 15.10.2026). Bewusst ohne „als einziger“.
-const why = [
-  ['stagger', 'Stagger je Spieler', 'Nach jeder Stagger-Phase siehst du, ob sie geklappt hat und wer wie viel dazu beigetragen hat. Schluss mit „wer hat nicht gestaggert?“.'],
-  ['lag', 'Warum laggt es?', 'Verbindung prüfen sagt dir, ob es an deinem Heimnetz, deinem Internetanbieter oder am Spielserver liegt.'],
-  ['group', 'Neu in der Gruppe', 'Tritt jemand bei, erscheinen sofort Kampfkraft, Gear Score, Verzauberung und Waffe. Ein Klick öffnet das ganze Profil.'],
-  ['patch', 'Ehrlich nach Patches', 'Versteht der Meter das Spiel nach einem Patch nicht mehr, sagt er es dir, statt still falsche oder leere Zahlen zu zeigen.'],
-  ['lock', 'Deine Daten bleiben bei dir', 'Keine Uploads, keine Bestenlisten, kein Konto. Deine Kämpfe und die Namen deiner Mitspieler verlassen nie deinen PC.'],
+const tools = [
+  ['hourglass', t('nav.timer'), 'Riss, Abyss, Weltbosse und Resets auf einer Zeitleiste.', '/timer'],
+  ['checklist', t('nav.checklist'), 'Tägliches und Wöchentliches für Main und Twinks.', '/checkliste'],
+  ['map', t('nav.map'), 'Pets und Feldbosse auf der Weltkarte.', '/karte'],
+  ['paw', t('db.pets'), 'Alle Pets mit Fundort und dem Monster, das die Seele droppt.', '/datenbank/pets'],
+  ['dragon', t('db.fieldbosses'), 'Feldbosse je Gebiet, mit Karte und festen Zeiten.', '/datenbank/feldbosse'],
+  ['cheatsheet', t('nav.cheatsheet'), 'Leveling, Level 45, Währungen und Abyss, mit Bildern.', '/cheat-sheet'],
+  ['book', t('nav.guides'), 'Einrichtung der App und Klassen-Guides.', '/guides'],
 ];
 
 const faq = [
   ['Ist das erlaubt?', 'Der Meter liest den Netzwerkverkehr nur passiv mit. Er verändert nichts am Spiel, liest keinen Spielspeicher und sendet nichts ans Spiel. Inoffizielles Fan-Projekt, Nutzung auf eigene Verantwortung.'],
   ['Was kostet das?', 'Nichts. Der Quellcode ist offen (GPL-3.0), jeder kann nachsehen, was das Programm tut.'],
   ['Werden meine Daten hochgeladen?', 'Deine Kampfdaten nie. Kein Konto, keine Bestenliste. Was die App ins Internet schickt, steht vollständig in der Datenschutzerklärung.'],
-  ['Warum warnt Windows beim ersten Start?', 'Die Datei ist noch nicht digital signiert. Auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.'],
+  ['Warum warnt Windows beim ersten Start?', 'Die Datei ist noch nicht digital signiert. Auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.'],
 ];
 ---
 <Base>
   <section class="hero">
-    <div class="wrap">
-      <div class="hero-text">
-        <div class="eyebrow">AION 2 · EU</div>
-        <h1>{t('site.tagline')}</h1>
-        <p class="lead">Live-DPS über dem Spiel, Timer, Pets und Checkliste. Deine Kampfdaten bleiben auf deinem PC.</p>
-        <div class="cta">
-          <a class="btn" href={DOWNLOAD}><Icon name="download" size={22} /> {t('home.download')}</a>
-          <a class="btn ghost" href="/timer">{t('nav.timer')} ansehen</a>
-          <a class="btn ghost" href="https://discord.gg/xExgsyDEP2"><Icon name="chat" size={22} /> {t('home.discord')}</a>
-        </div>
-        <p class="muted small">{t('home.free')}</p>
+    <img class="hero-art" src="/img/hero.webp" alt="" width="1920" height="1086" fetchpriority="high" />
+    <div class="wrap hero-text">
+      <h1>Der DPS&#8209;Meter für AION&nbsp;2</h1>
+      <p class="lead">Kostenlos, auf Deutsch und für die EU-Server. Live-DPS und Stagger über dem Spiel, dazu Timer, Pets und Checkliste. Deine Kampfdaten bleiben auf deinem PC.</p>
+      <div class="cta">
+        <a class="btn" href={DOWNLOAD}><Icon name="download" size={22} /> {t('home.download')}</a>
+        <a class="btn quiet" href={DISCORD}><Icon name="chat" size={22} /> {t('home.discord')}</a>
       </div>
-    </div>
-  </section>
-
-  <section class="section art art-aether">
-    <div class="wrap">
-      <div class="eyebrow">Warum AetherDPS?</div>
-      <h2 class="why-title">Was AetherDPS besonders macht</h2>
-      <div class="radar">
-        <img src="/gen/media/radar.gif" alt="Pet-Radar unterwegs: die Minimap folgt dir, Entfernungen laufen mit" loading="lazy" />
-        <div>
-          <h3 class="with-icon"><Icon name="compass" size={36} /> Das Pet-Radar ersetzt deine Karte</h3>
-          <p>Öffnest du im Spiel die Karte, liegt das Radar genau darüber, so groß wie sie. Es folgt dir live, auch im Flug, und zeigt die Pets, die dir noch fehlen, mit <strong>Entfernung, Richtung und dem Monster, das die Seele droppt</strong>.</p>
-          <p>Kein Extra-Knopf, kein Hotkey, kein Umschalten: Karte auf, Pets finden. Auf Wunsch bleibt es auch dauerhaft als Minimap stehen.</p>
-        </div>
-      </div>
-      <div class="grid why">
-        {why.map(([icon, title, text]) => (
-          <div class="card">
-            <h3 class="with-icon"><Icon name={icon} size={30} /> {title}</h3>
-            <p>{text}</p>
-          </div>
-        ))}
-      </div>
+      <p class="small secondary">{t('home.free')}</p>
     </div>
   </section>
 
   <div class="wrap">
-    <Divider />
+    <section class="section next">
+      <div class="sec-head">
+        <h2>{t('home.nextTitle')}</h2>
+        <a class="aside" href="/timer">{t('home.allTimes')}</a>
+      </div>
+      <Timeline rows={timelineRows()} compact limit={5} />
+    </section>
+
     <section class="section">
-      <h2>{t('home.webTitle')}</h2>
-      <p class="muted">{t('home.webText')}</p>
-      <div class="grid">
-        {web.map(([icon, title, text, href]) => (
-          <a class="card feature" href={href}>
-            <Icon name={icon} size={56} class="icon" />
-            <h3>{title}</h3>
-            <p>{text}</p>
-          </a>
+      <div class="sec-head">
+        <h2>{t('home.appTitle')}</h2>
+        <span class="aside">{t('home.appAside')}</span>
+      </div>
+      <figure class="shot">
+        <img src="/gen/media/hero.png" width="1600" height="747" alt="AetherDPS nach einem Lauf: neue Bestzeit, Messlatte gegen den Schnitt, Gruppe und Als Nächstes" loading="lazy" />
+        <figcaption class="small muted">{t('home.shotCaption')}</figcaption>
+      </figure>
+
+      <div class="features">
+        {features.map((f, i) => (
+          <article class:list={['feature', { flip: i % 2 }]}>
+            <div class="feature-img well"><img src={f.img} width={f.w} height={f.h} alt={f.alt} loading="lazy" /></div>
+            <div class="feature-text">
+              <h3>{f.title}</h3>
+              <p class="secondary">{f.text}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <ul class="more">
+        {more.map(([icon, title, text]) => (
+          <li><Icon name={icon} size={36} /><div><h3>{title}</h3><p class="secondary">{text}</p></div></li>
+        ))}
+      </ul>
+
+      <div class="cta-row">
+        <a class="btn" href={DOWNLOAD}><Icon name="download" size={22} /> {t('home.download')}</a>
+        <a href="/guides/aetherdps-einrichten">{t('home.setupGuide')}</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-head">
+        <h2>{t('home.webTitle')}</h2>
+        <span class="aside">{t('home.webText')}</span>
+      </div>
+      <ul class="tools">
+        {tools.map(([icon, title, text, href]) => (
+          <li><a href={href}><Icon name={icon} size={44} /><span><strong>{title}</strong><span class="secondary">{text}</span></span></a></li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="section faq-sec">
+      <div class="sec-head"><h2>{t('home.faqTitle')}</h2></div>
+      <div class="faq">
+        {faq.map(([q, a]) => (
+          <details>
+            <summary>{q}</summary>
+            <p class="secondary">{a}</p>
+          </details>
         ))}
       </div>
     </section>
-    <Divider />
   </div>
-
-  <section class="section art art-wings">
-    <div class="wrap">
-      <h2>{t('home.appTitle')}</h2>
-      <div class="tour">
-        {tour.map(([id, , , ], i) => <input type="radio" name="tour" id={`tour-${id}`} checked={i === 0} />)}
-        <div class="tour-tabs" role="tablist">
-          {tour.map(([id, label]) => <label for={`tour-${id}`}>{label}</label>)}
-        </div>
-        {tour.map(([id, label, img, text], i) => (
-          <figure class={`tour-shot tour-${id}`}>
-            <img src={`/gen/media/${img}`} alt={`AetherDPS: ${label}. ${text}`} loading={i === 0 ? 'eager' : 'lazy'} />
-            <figcaption>{text}</figcaption>
-          </figure>
-        ))}
-      </div>
-      <div class="showcase">
-        <img src="/gen/media/overlay.gif" alt="Live-Meter im Bosskampf" loading="lazy" />
-        <div class="grid compact">
-          {app.map(([icon, title, text]) => (
-            <div class="card">
-              <h3 class="with-icon"><Icon name={icon} size={30} /> {title}</h3>
-              <p>{text}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-      <p><a class="btn" href={DOWNLOAD}><Icon name="download" size={22} /> {t('home.download')}</a></p>
-    </div>
-  </section>
-
-  <section class="section art art-stars">
-    <div class="wrap">
-      <h2>{t('home.faqTitle')}</h2>
-      {faq.map(([q, a]) => (
-        <details class="faq">
-          <summary>{q}</summary>
-          <p>{a}</p>
-        </details>
-      ))}
-    </div>
-  </section>
 </Base>
 
 <style>
-  .hero {
-    min-height: min(78vh, 680px); display: flex; align-items: center; padding: 64px 0 48px;
+  /* Hero: Bild oben bündig, damit der Kopf der Figur nie unter der Leiste verschwindet */
+  .hero { position: relative; min-height: clamp(560px, 52vw, 800px); display: flex; align-items: flex-end; overflow: hidden; }
+  .hero-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% 0%; }
+  .hero::before {
+    content: ''; position: absolute; inset: 0; z-index: 1;
     background:
-      linear-gradient(90deg, var(--bg) 0%, rgba(16, 19, 26, 0.88) 28%, rgba(16, 19, 26, 0.2) 62%, transparent 100%),
-      linear-gradient(0deg, var(--bg) 0%, transparent 35%),
-      url(/img/hero.webp) 75% 30% / cover no-repeat;
+      linear-gradient(90deg, rgba(23, 20, 31, 0.92) 0%, rgba(23, 20, 31, 0.7) 32%, rgba(23, 20, 31, 0) 62%),
+      linear-gradient(0deg, var(--frame) 0%, rgba(31, 27, 43, 0) 38%);
   }
-  .hero > .wrap { width: 100%; }
-  .hero-text { max-width: 560px; }
-  .hero h1 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6); }
-  .lead { color: var(--soft); font-size: 1.1rem; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
-  .cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0 10px; }
-  .why-title { margin-top: 0; }
-  .grid.why { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
-  .radar {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center;
-    background: linear-gradient(135deg, rgba(25, 30, 40, 0.92), rgba(25, 30, 40, 0.75));
-    border: 1px solid var(--gold); border-radius: var(--radius); padding: 20px; margin-bottom: 16px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
-  }
-  .radar img { border-radius: 10px; }
-  .radar h3 { font-size: 1.3rem; color: var(--gold-2); }
-  .radar p { color: var(--soft); }
-  .radar p:last-child { margin: 0; }
-  @media (max-width: 760px) { .radar { grid-template-columns: 1fr; } }
-  .tour { margin-bottom: 24px; }
-  .tour > input { position: absolute; opacity: 0; pointer-events: none; }
-  .tour-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-  .tour-tabs label {
-    cursor: pointer; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
-    background: rgba(25, 30, 40, 0.85); color: var(--soft); font-weight: 600; font-size: 0.95rem;
-  }
-  .tour-tabs label:hover { color: var(--gold-2); border-color: var(--gold); }
-  .tour-shot { display: none; margin: 0; }
-  .tour-shot img {
-    display: block; width: 100%; height: auto; max-height: 78vh; object-fit: cover; object-position: top;
-    border-radius: 12px; border: 1px solid var(--line); background: #0d0f15; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  }
-  .tour-shot figcaption { color: var(--soft); margin-top: 10px; }
-  #tour-jetzt:checked ~ .tour-jetzt { display: block; }
-  #tour-jetzt:checked ~ .tour-tabs label[for=tour-jetzt] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
-  #tour-kaempfe:checked ~ .tour-kaempfe { display: block; }
-  #tour-kaempfe:checked ~ .tour-tabs label[for=tour-kaempfe] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
-  #tour-profil:checked ~ .tour-profil { display: block; }
-  #tour-profil:checked ~ .tour-tabs label[for=tour-profil] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
-  #tour-pets:checked ~ .tour-pets { display: block; }
-  #tour-pets:checked ~ .tour-tabs label[for=tour-pets] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
-  #tour-timer:checked ~ .tour-timer { display: block; }
-  #tour-timer:checked ~ .tour-tabs label[for=tour-timer] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
-  #tour-verbindung:checked ~ .tour-verbindung { display: block; }
-  #tour-verbindung:checked ~ .tour-tabs label[for=tour-verbindung] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
-  .tour > input:focus-visible ~ .tour-tabs { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 999px; }
+  .hero-text { position: relative; z-index: 2; width: 100%; padding-bottom: clamp(40px, 6vw, 88px); }
+  .hero h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 1.02; max-width: 12ch; margin-bottom: 18px; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6); }
+  .hero .lead { max-width: 46ch; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 26px 0 12px; }
   @media (max-width: 760px) {
-    .hero {
-      align-items: flex-end; padding-top: 220px;
-      background:
-        linear-gradient(0deg, var(--bg) 0%, rgba(16, 19, 26, 0.75) 55%, rgba(16, 19, 26, 0.1) 100%),
-        url(/img/hero.webp) 70% 20% / cover no-repeat;
-    }
+    .hero { min-height: 640px; }
+    .hero-art { object-position: 74% 0%; height: 70%; }
+    .hero::before { background: linear-gradient(0deg, var(--frame) 32%, rgba(31, 27, 43, 0.6) 55%, rgba(31, 27, 43, 0) 75%); }
+    .cta .btn { flex: 1 1 100%; }
   }
-  .showcase { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; align-items: start; margin-bottom: 20px; }
-  .showcase > img { border-radius: 12px; border: 1px solid var(--line); }
-  .grid.compact { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .grid.compact .card { padding: 14px; }
-  .faq { background: rgba(25, 30, 40, 0.85); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 8px; }
-  .faq summary { cursor: pointer; font-weight: 600; }
-  .faq p { margin: 10px 0 0; color: var(--soft); }
+
+  .next { margin-top: 24px; }
+  .sec-head a.aside { color: var(--text-2); }
+
+  .shot { margin: 0 0 56px; }
+  .shot img { border-radius: var(--r-well); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); }
+  .shot figcaption { margin-top: 10px; }
+
+  .features { display: grid; gap: 56px; }
+  .feature { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: center; }
+  .feature.flip { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .feature.flip .feature-img { order: 2; }
+  .feature-img { padding: 18px; display: flex; justify-content: center; }
+  .feature-img img { max-height: 440px; width: auto; border-radius: 8px; }
+  .feature-text h3 { font-size: 1.7rem; margin-bottom: 12px; }
+  .feature-text p { font-size: 1.08rem; max-width: 46ch; }
   @media (max-width: 860px) {
-    .showcase { grid-template-columns: 1fr; }
+    .feature, .feature.flip { grid-template-columns: 1fr; gap: 18px; }
+    .feature.flip .feature-img { order: 0; }
   }
-  @media (max-width: 520px) {
-    .grid.compact { grid-template-columns: 1fr; }
-  }
+
+  .more { list-style: none; padding: 0; margin: 64px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0 32px; }
+  .more li { display: flex; gap: 14px; align-items: flex-start; padding: 18px 0; border-top: 1px solid var(--line); }
+  .more h3 { font-size: 1.1rem; margin-bottom: 4px; }
+  .more p { margin: 0; font-size: 0.95rem; }
+  .cta-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 32px; }
+
+  .tools { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 32px; }
+  @media (min-width: 1100px) { .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .tools a { display: flex; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--text); border-radius: var(--r-ctl); }
+  .tools a:hover { background: rgba(255, 255, 255, 0.03); }
+  .tools a > span { display: flex; flex-direction: column; line-height: 1.35; }
+  .tools strong { font-size: 1.08rem; }
+  .tools .secondary { font-size: 0.93rem; }
+
+  .faq { max-width: 760px; }
+  .faq details { border-bottom: 1px solid var(--line); }
+  .faq summary { cursor: pointer; padding: 16px 0; font-weight: 600; font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; color: var(--muted); font-weight: 400; font-size: 1.3rem; line-height: 1; }
+  .faq details[open] summary::after { content: '–'; }
+  .faq p { margin: 0 0 18px; max-width: 64ch; }
 </style>

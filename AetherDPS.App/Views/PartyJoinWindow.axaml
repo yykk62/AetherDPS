@@ -23,14 +23,14 @@
   <Border Background="{DynamicResource Surface.WellDeep}" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="1" CornerRadius="8" Padding="10">
     <StackPanel Spacing="8">
       <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="{l:T party.popup_title}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
         <Button Grid.Column="1" Padding="6,4" Background="Transparent" Command="{Binding CloseCommand}"><Image Classes="ic" RenderOptions.BitmapInterpolationMode="HighQuality" Source="{l:Icon close, Size=11}" Width="11" Height="11" /></Button>
       </Grid>
       <ItemsControl ItemsSource="{Binding Cards}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:PartyJoinCard">
             <Button Padding="0" Margin="0,0,0,6" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    Command="{Binding $parent[ItemsControl].((vm:PartyJoinViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}"
+                    Command="{Binding $parent[ItemsControl].((vm:PartyJoinViewModel)DataContext).ToggleCommand}" CommandParameter="{Binding}"
                     ToolTip.Tip="{l:T party.popup_tip}">
               <Border Padding="8" CornerRadius="6" Background="{DynamicResource Surface.Hover}">
                 <Grid ColumnDefinitions="Auto,*">
@@ -38,7 +38,12 @@
                     <Image Source="{Binding Portrait}" Stretch="UniformToFill" />
                   </Border>
                   <StackPanel Grid.Column="1" Spacing="3">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" />
+                      <Border IsVisible="{Binding IsNew}" Background="{DynamicResource Accent.Phase}" CornerRadius="3" Padding="5,0" VerticalAlignment="Center">
+                        <TextBlock Text="{l:T party.new}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Text.OnAction}" />
+                      </Border>
+                    </StackPanel>
                     <TextBlock Text="{Binding Subtitle}" Classes="dim" FontSize="11" TextTrimming="CharacterEllipsis" />
                     <Grid ColumnDefinitions="*,*,*,*" Margin="0,3,0,0">
                       <StackPanel>
@@ -62,6 +67,22 @@
                                IsVisible="{Binding Weapon, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Text="{Binding Status}" Classes="dim" FontSize="10.5" TextWrapping="Wrap"
                                IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <!-- Aufgeklappt: Ausrüstung und der Weg zum ganzen Profil -->
+                    <StackPanel IsVisible="{Binding IsExpanded}" Spacing="2" Margin="0,6,0,0">
+                      <ItemsControl ItemsSource="{Binding Gear}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:PartyGearRow">
+                            <Grid ColumnDefinitions="64,*,Auto" Margin="0,1">
+                              <TextBlock Text="{Binding Slot}" Classes="dim" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{Binding Brush}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="4,0" />
+                              <TextBlock Grid.Column="2" Text="{Binding Plus}" Classes="val" FontSize="11" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Classes="quiet" Margin="0,6,0,0" Content="{l:T party.full_profile}" HorizontalAlignment="Left"
+                              Command="{Binding $parent[ItemsControl].((vm:PartyJoinViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+                    </StackPanel>
                   </StackPanel>
                 </Grid>
               </Border>

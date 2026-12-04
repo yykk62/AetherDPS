@@ -7,7 +7,11 @@
       "ariaDps": "顯示 DPS",
       "ariaDamage": "顯示總傷害",
       "both": "兩者",
-      "ariaBoth": "顯示 DPS 和總傷害"
+      "ariaBoth": "顯示 DPS 和總傷害",
+      "hps": "HPS",
+      "totalHeal": "HEAL",
+      "ariaHps": "顯示每秒治療量",
+      "ariaHeal": "顯示總治療量"
     }
   },
   "details": {
@@ -113,8 +117,11 @@
       "maxHp": "最大HP",
       "hits": "命中次數",
       "selfHealing": "自我治療",
+      "damageReceived": "承受傷害",
       "deaths": "死亡次數",
-      "peakDps": "峰值 DPS（5 秒）"
+      "avgDps": "平均 DPS",
+      "peakDps": "峰值 DPS",
+      "peakDpsTip": "戰鬥中任意 5 秒內的最高 DPS"
     },
     "titleFor": "針對",
     "titleVs": "vs",
@@ -166,6 +173,20 @@
       }
     },
     "fightTimeline": "戰鬥時間軸",
+    "replay": {
+      "label": "重播",
+      "title": "重播",
+      "play": "播放重播",
+      "pause": "暫停",
+      "speed": "播放速度",
+      "position": "重播位置",
+      "positionText": "{at} / {total}",
+      "exit": "結束重播（顯示整場戰鬥）",
+      "wholeFightNote": "承受傷害、最小 / 最大值和增益持續率為整場戰鬥的數值。",
+      "moreSkills": "還有 {n} 個，暫停時顯示",
+      "noHealTiming": "本場戰鬥的治療沒有時間記錄（由舊版本儲存）：顯示整場戰鬥的數值。",
+      "unavailable": "這場戰鬥儲存時沒有命中時間，無法重播"
+    },
     "casts": "施放",
     "resize": "拖曳調整大小",
     "healTimingNote": "此戰鬥沒有治療時間資料（由舊版本記錄）。",
@@ -253,22 +274,30 @@
       "dps": "DPS"
     },
     "showPing": "顯示延遲",
+    "showOdyle": "顯示奧德能量",
+    "odyleEnergy": "奧德能量",
     "showTtk": "顯示預估擊殺時間",
+    "showHealModes": "在 DPS/DMG 按鈕中顯示治療",
     "showTotalDps": "顯示隊伍總計",
     "roundDps": "DPS 以千為單位顯示 (13k)",
     "showDpsSuffix": "DPS 後顯示 /s",
     "autoHideMeter": "AION2 不在前景時隱藏",
+    "hideWhenGameClosed": "AION2 關閉時隱藏",
     "showSuspendBtn": "顯示暫停擷取按鈕",
     "showLockBtn": "顯示點擊穿透鎖定按鈕",
     "playerLimit": {
       "label": "最大顯示人數"
     },
+    "partyPresence": "顯示隊伍中的 A2Tools 使用者",
+    "shareBossTimers": "分享野外首領計時",
     "debugLogging": "除錯記錄",
     "quit": "結束",
     "discord": {
       "title": "Discord",
       "activity": "在 Discord 顯示我正在玩的內容",
-      "activityHint": "AION2 開啟時，你的 Discord 狀態會顯示角色名稱、職業、等級、伺服器，以及正在對戰的首領。透過這台電腦上的 Discord 應用程式顯示，不需要帳號。"
+      "activityHint": "AION2 開啟時，你的 Discord 狀態會顯示角色名稱、職業、等級、伺服器，以及正在對戰的首領。透過這台電腦上的 Discord 應用程式顯示，不需要帳號。選擇 Discord 中顯示的數值後，還會顯示戰鬥力或裝備分數。",
+      "stat": "Discord 中顯示的數值",
+      "statHint": "Discord 狀態中顯示在等級後面的數值。"
     },
     "streamOverlay": {
       "title": "直播",
@@ -290,6 +319,14 @@
       "displayNamePlaceholder": "你的角色名稱"
     },
     "version": "版本",
+    "update": {
+      "check": "檢查更新",
+      "checking": "正在檢查…",
+      "current": "已是最新",
+      "installing": "正在更新…",
+      "available": "{version} 已發布",
+      "failed": "無法檢查，請稍後再試。"
+    },
     "theme": {
       "label": "配色主題",
       "options": {
@@ -333,11 +370,16 @@
     "windowOpacity": {
       "label": "背景不透明度"
     },
+    "titleOpacity": {
+      "label": "標題列不透明度"
+    },
     "meterOpacity": {
       "label": "條形不透明度"
     },
     "barPreview": "預覽",
-    "meterSaturation": {"label": "條形顏色強度"},
+    "meterSaturation": {
+      "label": "條形顏色強度"
+    },
     "bossNameSize": {
       "label": "標題大小"
     },
@@ -375,8 +417,13 @@
       "reload": "重新載入數據",
       "toggle": "顯示/隱藏視窗",
       "pressKeys": "請按下按鍵...",
-      "needModifiers": "需要2個以上修飾鍵",
-      "lock": "鎖定/解鎖懸浮視窗"
+      "tooManyKeys": "最多 3 個鍵",
+      "plugins": "找回外掛視窗",
+      "notSet": "未設定",
+      "restoreDefaults": "恢復預設",
+      "hint": "點擊一個快捷鍵，然後按下 1 到 3 個鍵。按 Esc 取消。",
+      "lock": "鎖定/解鎖懸浮視窗",
+      "openDesktop": "桌面快捷鍵"
     },
     "defaultMeterMode": {
       "label": "啟動時的目標模式"
@@ -427,6 +474,7 @@
     },
     "debugLoggingLocked": "開啟封包記錄時保持開啟：分析封包記錄需要除錯記錄。",
     "tips": {
+      "showOdyle": "在計量器下方以遊戲中的格式顯示奧德能量：基本（+充能）。登入、伺服器轉移及能量變化時更新。在此之前（例如重新啟動計量器後），會以淡色顯示上次看到的數值。",
       "characterName": "你的遊戲角色名稱和 ID，讓計量器知道哪一列是你。通常會自動識別。",
       "device": "計量器讀取遊戲流量的網路連線。自動偵測會找到它；使用 VPN 時請手動選擇。",
       "lockedPort": "發現遊戲所用的介面卡和連接埠。",
@@ -436,11 +484,13 @@
       "autoHideMeter": "其他視窗位於遊戲前方時計量器會隱藏，回到遊戲後再出現。",
       "detailsMonitor": "在所選螢幕上開啟詳細資料視窗並保持在那裡。",
       "showTtk": "在戰鬥計時器旁顯示整場首領戰的預估時長。",
+      "showHealModes": "計量器上的 DPS/DMG 按鈕也會切換到每秒治療量與總治療量。",
       "showTotalDps": "在各列下方顯示隊伍總 DPS 和總傷害的條。",
       "roundDps": "13,412 顯示為 13k。",
       "showSuspendBtn": "在計量器上顯示一個按鈕，按下後停止讀取遊戲流量，再按一次恢復。",
       "showLockBtn": "讓計量器忽略滑鼠、點擊直接作用於遊戲的按鈕。",
       "windowOpacity": "計量器背景的透明程度。條形和文字不受影響。",
+      "titleOpacity": "統計視窗標題列的透明程度，與下方背景分開設定。移動它之前，它跟隨背景不透明度。",
       "meterOpacity": "彩色傷害條的不透明程度。",
       "meterSaturation": "條形顏色的濃淡：調低更柔和，調高更鮮豔。",
       "bossNameSize": "條形上方首領或目標名稱的大小。",
@@ -450,10 +500,15 @@
       "trainingMode": "訓練模式下詳細資料視窗顯示哪些木樁：全部一起，或只顯示你打得最多的那個。",
       "allTargetsWindow": "全部目標模式下，計量器彙總最後一次命中前這段時間內命中的所有目標。",
       "updateRate": "統計數字多久刷新一次。越快越早顯示傷害，但佔用更多 CPU。",
+      "partyPresence": "同樣使用 A2Tools 的隊友會在你的名字旁看到小小的 A2 標記，你也會看到他們的。隊伍中任何使用 A2Tools 的人都看得到，因此會知道你使用第三方計量器。只會傳送角色名稱與伺服器的雜湊值。",
+      "shareBossTimers": "透過 a2tools.app（及合作夥伴 Aion 2 Timers）與其他玩家分享野外首領計時：開啟地圖時圖上的首領，以及你看到被擊殺的野外首領，以及戰鬥中首領的 HP。只會傳送伺服器、首領、時間與 HP。",
       "debugLogging": "寫入開發者用於排查問題的診斷記錄。",
       "saveRawPackets": "記錄原始遊戲流量以便回報錯誤。除錯記錄會隨之開啟。",
       "globalHotkeys": "下面的按鍵在遊戲位於前景時也能使用。關閉後，這些按鍵會釋放給其他程式。在 Linux 上由桌面註冊這些按鍵，桌面可能會請你核准。",
-      "pluginDevMode": "從這台電腦上的資料夾載入外掛程式，用於開發和測試。這些外掛程式未經審核，請只載入你信任的外掛程式。"
+      "pluginDevMode": "從這台電腦上的資料夾載入外掛程式，用於開發和測試。這些外掛程式未經審核，請只載入你信任的外掛程式。",
+      "showMeter": "關閉：只顯示外掛。統計仍在背景記錄戰鬥並上傳。可在此處、用顯示/隱藏快速鍵，或外掛視窗上的統計按鈕重新顯示。",
+      "clearOnZone": "切換區域後，何時從統計中清除上一場戰鬥。所有戰鬥都會保留在歷史紀錄中。",
+      "hideWhenGameClosed": "遊戲未執行時隱藏計量器，遊戲啟動後再次顯示。"
     },
     "globalHotkeys": "使用快捷鍵",
     "hotkeyConsent": {
@@ -465,6 +520,8 @@
     },
     "keybindTaken": "其他程式已在使用這些按鍵。請換用其他按鍵。",
     "keybindShared": "另一個操作使用了這些按鍵。請換用其他按鍵。",
+    "keybindUnset": "桌面尚未為此指派按鍵。請在「桌面快捷鍵」中設定。",
+    "keybindAssigned": "桌面使用的是 {key}。可在「桌面快捷鍵」中變更。",
     "plugins": {
       "title": "外掛程式",
       "devMode": "外掛程式開發者模式",
@@ -492,7 +549,7 @@
       "installing": "正在安裝…",
       "installDone": "{name} {version} 已安裝。",
       "updatesAvailable": "有可用更新：{list}",
-      "unreviewed": "未審核",
+      "unreviewed": "開發",
       "by": "作者：{author}",
       "consentTitle": "安裝 {name}？",
       "consentUpdateTitle": "更新 {name}？",
@@ -502,14 +559,31 @@
       "permStorage": "在此電腦上儲存自己的資料",
       "permNotify": "在自己的視窗中顯示簡短訊息",
       "permWindow": "顯示和隱藏自己的視窗，不會搶走遊戲的焦點",
+      "permWidgets": "顯示可隨意移動並鎖定位置的小視窗",
+      "permBossTimers": "讀取玩家透過 a2tools.app 分享的野外首領計時",
       "permCharacter": "查看你角色的名稱、伺服器、職業和等級",
       "permDecoder": "讀取你自己的遊戲資料：{name}",
-      "permNone": "除顯示視窗外不做其他事"
+      "permNone": "除顯示視窗外不做其他事",
+      "enabled": "啟用",
+      "enabledTip": "開啟：隨計量器啟動。關閉：保持安裝，但不執行。",
+      "showMeter": "顯示 DPS 統計",
+      "hideClosed": "AION2 關閉時隱藏",
+      "hideUnfocused": "AION2 不在前景時隱藏"
+    },
+    "clearOnZone": {
+      "label": "清空統計",
+      "options": {
+        "instance": "進出副本時",
+        "any": "每次切換區域時",
+        "never": "從不（保留上一場戰鬥）"
+      }
     }
   },
   "support": {
     "button": "支持我一下",
     "title": "在愛發電支持作者",
+    "linksHint": "Ko-fi、Patreon、爱发电與 PayPal 會在瀏覽器中開啟其網站；加密貨幣按鈕會複製地址。",
+    "perks": "每贊助 $5 可獲得 12 個月的贊助者福利，單筆最多 2 年。請在 Ko-fi 留言中填入 A2 Tools 帳號頁面上的代碼，或在 Patreon 使用相同的電子郵件。",
     "titleWechat": "在微信支持作者",
     "label": {
       "wechat": "微信"
@@ -522,6 +596,7 @@
     "aria": {
       "afdian": "開啟愛發電",
       "kofi": "開啟 Ko-fi",
+      "patreon": "開啟 Patreon",
       "close": "關閉支持視窗",
       "wechat": "顯示微信 QR 碼",
       "paypal": "開啟 PayPal",
@@ -531,16 +606,18 @@
     }
   },
   "battleTime": {
-    "analysing": "正在監控資料...",
+    "analysing": "監控中",
     "ttkTooltip": "依首領剩餘生命值和隊伍傷害估算的整場戰鬥時長",
     "idle": "閒置",
-    "notRunning": "AION2 not running",
-    "suspended": "應用程式已暫停",
+    "notRunning": "AION2 未執行",
+    "suspended": "已暫停",
     "waitingBoss": "等待首領"
   },
   "meter": {
     "identifyingPlayer": "#{id}",
-    "dpsSuffix": "/秒"
+    "a2toolsUser": "使用 A2Tools",
+    "dpsSuffix": "/秒",
+    "others": "其他"
   },
   "skills": {
     "fallback": "技能 {code}",
@@ -558,7 +635,7 @@
   },
   "connection": {
     "auto": "自動",
-    "detecting": "Detecting AION2 connection...",
+    "detecting": "連線中...",
     "loopback": "本地回環"
   },
   "target": {
@@ -588,6 +665,8 @@
   },
   "presence": {
     "level": "Lv {level}",
+    "combatPower": "戰鬥力 {cp}",
+    "gearScore": "裝備分數 {gs}",
     "fighting": "正在挑戰 {boss}",
     "inGame": "遊戲中",
     "elyos": "天族",
@@ -597,6 +676,11 @@
     "tierExpedition": "遠征",
     "tierConquestNormal": "征服（普通）",
     "tierConquestHard": "征服（困難）"
+  },
+  "partyPromo": {
+    "title": "新功能：看見隊伍中的 A2Tools 使用者",
+    "text": "同樣使用 A2Tools 的隊友名字旁會出現小小的 A2 標記，他們的計量器上你的名字旁也會有。",
+    "hint": "隊伍中任何使用 A2Tools 的人都能看出你使用第三方計量器。只會傳送角色名稱與伺服器的雜湊值。可隨時在設定中變更。"
   },
   "discordPromo": {
     "title": "新功能：Discord 狀態顯示",
@@ -617,5 +701,13 @@
     "ask": "A2Tools DPS Meter 需要 Npcap 來讀取遊戲的網路流量，但 Npcap 未安裝或無法使用。\n\n現在安裝嗎？本工具會從 npcap.com 下載 Npcap 安裝程式並開啟它。Npcap 安裝完成後，本工具會自動開始擷取。\n\n選擇「否」可自行從 https://npcap.com/#download 安裝。",
     "downloadFailed": "無法下載 Npcap 安裝程式（{error}）。\n\n請自行從 https://npcap.com/#download 安裝，然後重新開啟本工具。",
     "stillMissing": "Npcap 仍然無法使用。如果安裝程式在完成前被關閉，請從 https://npcap.com/#download 安裝 Npcap，然後重新開啟本工具。"
+  },
+  "pluginUpdatePrompt": {
+    "title": "A2Tools - 外掛程式更新",
+    "one": "有一個外掛程式更新可用：",
+    "many": "有外掛程式更新可用：",
+    "alsoAsks": "新版本還要求：",
+    "updateNow": "現在更新嗎？",
+    "failed": "無法更新："
   }
 }

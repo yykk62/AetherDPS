@@ -11,8 +11,10 @@ namespace AetherDPS.Engine;
 /// Identitätsdaten – Namen, Gruppe, Mobs, Ping –, damit beim Aktivieren dein
 /// eigener Name schon bekannt ist (das Spiel schickt ihn nur beim Login/Teleport).
 ///
-/// Auto-Modus (Einstellung): Es wird immer mitgelesen, ein Lauf startet beim ersten Treffer
-/// auf einen Boss und landet nach <see cref="AutoRunEnd"/> ohne Kampf im Archiv. Kein Hotkey nötig.
+/// Auto-Modus (Einstellung): Es wird immer mitgelesen, ein Lauf startet beim Betreten einer Instanz oder beim ersten
+/// Treffer auf einen Boss darin und landet nach <see cref="AutoRunEnd"/> ohne Kampf im Archiv. Kein Hotkey nötig.
+/// In der offenen Welt startet kein Lauf (Rückmeldung 18.10.2026: beim Farmen lief sonst ein „Lauf“ über 20 Minuten,
+/// weil jeder Elite-Mob ihn verlängert); der Meter zeigt den Kampf trotzdem.
 /// </summary>
 public sealed class TrackingMode
 {
@@ -30,7 +32,7 @@ public sealed class TrackingMode
         PacketOpcodes.EntityDeath,
         PacketOpcodes.BuffEffectA,
         PacketOpcodes.BuffEffectB,
-        PacketOpcodes.SkillCd,
+        PacketOpcodes.SkillCdUpdate,
         ZoneTracker.OpServerSwitch,
         ZoneTracker.OpMapLoad,
     ];
@@ -38,10 +40,17 @@ public sealed class TrackingMode
     /// <summary>Auto-Modus: so lange ohne Kampf, dann gilt der Lauf (Dungeon) als beendet.</summary>
     public static readonly TimeSpan AutoRunEnd = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Auto-Modus: so lange gar kein Paket = Verbindung weg oder Spiel zu, der Lauf landet sofort im Archiv
+    /// (20.10.: Internet mitten im Dungeon weg, der Lauf lief weiter). Gleich lang wie der Watchdog der Aufnahme.
+    /// </summary>
+    public static readonly TimeSpan ConnectionLost = TimeSpan.FromSeconds(60);
+
     private readonly CombatSessionManager sessions;
     private readonly RunTracker run;
     private readonly EntityTracker entities;
     private readonly OwnSide own;
+    private readonly ZoneTracker zones;
     private volatile bool active;
     private volatile bool auto;
 
@@ -61,7 +70,14 @@ public sealed class TrackingMode
         this.run = run;
         this.entities = entities;
         this.own = own;
+        this.zones = zones;
         dispatch.Gate = opcode => active || auto || AllowedInStandby.Contains(opcode);
+        var previous = dispatch.Observer;
+        dispatch.Observer = (opcode, data) =>
+        {
+            previous?.Invoke(opcode, data);
+            lastPacketAt = Clock();
+        };
         SetAutoMode(settings.AutoTrack);
         settings.Changed += (_, _) => SetAutoMode(settings.AutoTrack);
     }
@@ -93,7 +109,8 @@ public sealed class TrackingMode
 
     /// <summary>Du oder deine Gruppe treffen einen Boss – Fremde, die nebenan einen Feldboss schlagen, zählen nicht.</summary>
     private bool IsBossHit(PlayerDamage hit) =>
-        own.IsOwn(hit.SourceEntity.Id)
+        zones.InInstance
+        && own.IsOwn(hit.SourceEntity.Id)
         && entities.GetTargetMob(hit.TargetEntity.Id) is { MobCode: > 0 } mob && mob.IsBoss;
 
     /// <summary>Auto-Modus: Lauf nach längerer Kampfpause abschließen (→ Archiv). Einmal pro Sekunde aufrufen.</summary>
@@ -108,10 +125,16 @@ public sealed class TrackingMode
             lastHitSeenAt = now;
         }
         if (now - lastHitSeenAt > AutoRunEnd) run.Stop(now);
+        // Ende = letztes Paket, damit die Funkstille nicht als Laufzeit zählt
+        else if (lastPacketAt is DateTime packet && now - packet > ConnectionLost) run.Stop(packet);
     }
 
     private DateTime? lastHit;
     private DateTime lastHitSeenAt;
+    private DateTime? lastPacketAt;
+
+    /// <summary>Uhr für die Ankunft der Pakete (für Tests austauschbar).</summary>
+    public Func<DateTime> Clock { get; set; } = () => DateTime.Now;
 
     /// <summary>Aktiv schalten – die Statistik beginnt frisch ab jetzt.</summary>
     public void Activate()

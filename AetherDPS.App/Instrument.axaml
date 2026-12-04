@@ -55,6 +55,42 @@
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="{DynamicResource Pad.Well}" />
   </Style>
+  <!-- Gruppe: eigene Fläche für ein Thema, mit Kopf (Symbol + Titel). Liegt auf der dunkleren Seite
+       (Surface.Page), damit man auf einen Blick sieht, was zusammengehört. Innerhalb einer Gruppe
+       trennen Unterüberschriften („section“) und feine Linien, nie eine weitere Gruppe. -->
+  <Style Selector=".ins Border.panel">
+    <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line.Panel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="20,16,20,18" />
+  </Style>
+  <Style Selector=".ins Border.panel.tight">
+    <Setter Property="Padding" Value="16,14,16,14" />
+  </Style>
+  <!-- Kopf einer Gruppe: Symbol, Titel, rechts optional eine leise Angabe -->
+  <Style Selector=".ins Grid.panelhead">
+    <Setter Property="Margin" Value="0,0,0,12" />
+  </Style>
+  <Style Selector=".ins Grid.panelhead > Image">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Margin" Value="0,0,10,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=".ins TextBlock.panelhead">
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <!-- Unterüberschrift innerhalb einer Gruppe: kleiner und gedämpft, damit sie nicht wie eine eigene Gruppe wirkt -->
+  <Style Selector=".ins Border.panel TextBlock.section">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+  </Style>
+
   <Style Selector=".ins Border.rule">
     <Setter Property="Height" Value="1" />
     <Setter Property="Background" Value="{DynamicResource Line.Well}" />

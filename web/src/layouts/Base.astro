@@ -8,20 +8,16 @@ interface Props {
   description?: string;
 }
 const { title, description = t('site.description') } = Astro.props;
-const fullTitle = title ? `${title} · ${t('site.title')}` : `${t('site.title')} · ${t('site.tagline')}`;
+const fullTitle = title ? `${title} – ${t('site.title')}` : `${t('site.title')} – ${t('site.tagline')}`;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 
-const nav: [string, Key][] = [
-  ['/', 'nav.home'],
-  ['/timer', 'nav.timer'],
-  ['/checkliste', 'nav.checklist'],
-  ['/cheat-sheet', 'nav.cheatsheet'],
-  ['/datenbank', 'nav.database'],
-  ['/charakter', 'nav.character'],
-  ['/guides', 'nav.guides'],
-  ['/karte', 'nav.map'],
+// Vier Gruppen wie in der App (Heute, Welt, Wissen, Daeva), oben nur durch Linien getrennt.
+const nav: [Key, [string, Key][]][] = [
+  ['nav.groupToday', [['/timer', 'nav.timer'], ['/checkliste', 'nav.checklist']]],
+  ['nav.groupWorld', [['/karte', 'nav.map'], ['/datenbank/pets', 'db.pets'], ['/datenbank/feldbosse', 'db.fieldbosses']]],
+  ['nav.groupKnow', [['/cheat-sheet', 'nav.cheatsheet'], ['/guides', 'nav.guides']]],
 ];
-const active = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(href + '/'));
+const active = (href: string) => path === href || path.startsWith(href + '/');
 const DOWNLOAD = 'https://github.com/yykk62/AetherDPS/releases/latest';
 ---
 <!doctype html>
@@ -36,18 +32,32 @@ const DOWNLOAD = 'https://github.com/yykk62/AetherDPS/releases/latest';
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL('/img/hero.webp', Astro.site)} />
-    <meta name="theme-color" content="#10131a" />
+    <meta name="theme-color" content="#17141f" />
+    <slot name="head" />
   </head>
   <body>
     <header class="site-header">
       <div class="wrap">
-        <a class="brand" href="/"><img src="/gen/icon.png" alt="" width="30" height="30" />AetherDPS</a>
+        <a class="brand" href="/"><img src="/gen/icon.png" alt="" width="32" height="32" />AetherDPS</a>
         <nav class="nav" aria-label={t('nav.menu')}>
-          {nav.map(([href, key]) => (
-            <a href={href} aria-current={active(href) ? 'page' : undefined}>{t(key)}</a>
+          {nav.map(([, links]) => (
+            <div class="nav-group">
+              {links.map(([href, key]) => <a href={href} aria-current={active(href) ? 'page' : undefined}>{t(key)}</a>)}
+            </div>
           ))}
         </nav>
         <a class="btn small header-cta" href={DOWNLOAD}><Icon name="download" size={20} /> {t('nav.download')}</a>
+        <details class="menu">
+          <summary><span class="open">{t('nav.menu')}</span><span class="close">{t('nav.close')}</span></summary>
+          <div class="menu-panel">
+            {nav.map(([group, links]) => (
+              <div>
+                <h2>{t(group)}</h2>
+                {links.map(([href, key]) => <a href={href} aria-current={active(href) ? 'page' : undefined}>{t(key)}</a>)}
+              </div>
+            ))}
+          </div>
+        </details>
       </div>
     </header>
     <main>
@@ -56,11 +66,12 @@ const DOWNLOAD = 'https://github.com/yykk62/AetherDPS/releases/latest';
     <footer class="site-footer">
       <div class="wrap">
         <nav>
-          <a href="/impressum">{t('footer.imprint')}</a>
-          <a href="/datenschutz">{t('footer.privacy')}</a>
-          <a href="/danke">{t('footer.credits')}</a>
+          <a href="/datenbank">{t('db.title')}</a>
           <a href="https://github.com/yykk62/AetherDPS">{t('footer.source')}</a>
           <a href="https://discord.gg/xExgsyDEP2">{t('footer.discord')}</a>
+          <a href="/danke">{t('footer.credits')}</a>
+          <a href="/impressum">{t('footer.imprint')}</a>
+          <a href="/datenschutz">{t('footer.privacy')}</a>
         </nav>
         <p>{t('footer.fanproject')} {t('footer.noTracking')}</p>
       </div>

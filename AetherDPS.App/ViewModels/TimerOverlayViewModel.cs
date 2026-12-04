@@ -63,7 +63,7 @@ public sealed partial class TimerOverlayViewModel : ObservableObject
     private bool Visible(TimerItem item, DateTime now)
     {
         if (!item.ShowInOverlay) return false;
-        if (timers.OverlayMode != "soon") return true;
+        if (timers.OverlayMode != "soon" || item.Open) return true;   // was gerade läuft, bleibt stehen
         // Nur kurz vorher – und eine Minute danach, damit „jetzt“ noch zu sehen ist
         return item.DueAt is DateTime due && due - now <= TimeSpan.FromMinutes(timers.OverlaySoonMinutes) && now - due <= TimeSpan.FromMinutes(1);
     }
@@ -94,8 +94,7 @@ public sealed partial class TimerOverlayViewModel : ObservableObject
     public void Tick()
     {
         var now = DateTime.Now;
-        if (timers.OverlayMode == "soon"
-            || Rows.Any(r => r.Item.Kind == TimerKind.Schedule && r.Item.DueAt is DateTime due && due <= now))
+        if (timers.OverlayMode == "soon" || TimersViewModel.NeedsRebuild(Rows, now))
         {
             Rebuild();
             return;

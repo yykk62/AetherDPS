@@ -500,6 +500,8 @@ public sealed class UiTests : IDisposable
         Start();
         var vm = provider!.GetRequiredService<PartyJoinViewModel>();
         vm.Start();
+        int shown = 0;
+        vm.CardsAdded += (_, _) => shown++;
         var entities = provider!.GetRequiredService<EntityTracker>();
         Player Member(string name, int power) => new() { Name = name, ServerName = "#1317", CharacterLevel = 45, CombatPower = power };
 
@@ -507,19 +509,32 @@ public sealed class UiTests : IDisposable
         Settle();
         Assert.Single(vm.Cards);   // nur der andere, nie man selbst
         Assert.Equal("Spieler A", vm.Cards[0].Name);
+        Assert.False(vm.Cards[0].IsNew);   // war schon da, als wir die Gruppe zum ersten Mal sahen
         Assert.Equal("1.303", vm.Cards[0].ItemLevel.Replace(",", "."));
+        Assert.Equal(1, shown);
 
         entities.RaisePartyUpdated([Member("Testheld", 70_000), Member("Spieler A", 72_435), Member("Spieler B", 61_000)]);
         Settle();
-        Assert.Equal(2, vm.Cards.Count);   // nur Spieler B kam dazu
-        Assert.Equal("Spieler B", vm.Cards[0].Name);
+        Assert.Equal(["Spieler A", "Spieler B"], vm.Cards.Select(c => c.Name));   // Reihenfolge wie in der Gruppe
+        Assert.True(vm.Cards[1].IsNew);
+        Assert.Equal(Loc.T("party.popup_title", 2), vm.Title);
+        Assert.NotEmpty(vm.Cards[1].Gear);
+        vm.ToggleCommand.Execute(vm.Cards[1]);   // Klick klappt Ausrüstung auf
+        Assert.True(vm.Cards[1].IsExpanded);
         var window = new PartyJoinWindow();
         window.Attach(vm);
         Shot(window, "gruppenbeitritt");
 
+        // Wer geht, verschwindet; ohne Einblenden bleibt die Liste trotzdem aktuell
         provider!.GetRequiredService<MeterSettings>().PartyJoinPopup = false;
         vm.Close();
-        entities.RaisePartyUpdated([Member("Testheld", 70_000), Member("Spieler C", 50_000)]);
+        entities.RaisePartyUpdated([Member("Testheld", 70_000), Member("Spieler B", 61_000), Member("Spieler C", 50_000)]);
+        Settle();
+        Assert.Equal(["Spieler B", "Spieler C"], vm.Cards.Select(c => c.Name));
+        Assert.Equal(2, shown);   // nicht eingeblendet
+
+        // Gruppe verlassen: leer
+        entities.RaisePartyUpdated([Member("Testheld", 70_000)]);
         Settle();
         Assert.Empty(vm.Cards);
     }
@@ -575,6 +590,48 @@ public sealed class UiTests : IDisposable
         foreach (var category in new[] { "Riss", "Weltboss", "Event", "Sonstiges" })
             if (Loc.T("timer.cat." + category) == "timer.cat." + category) missing.Add("timer.cat." + category);
         Assert.Empty(missing);
+    }
+
+    /// <summary>Vorschau: Pill „offen“ (grün, Restzeit bis zum Schließen), Schalter im Reiter Timer, Einblendung beim Start.</summary>
+    [AvaloniaFact]
+    public void Timer_offen_und_Einblendung_beim_Start()
+    {
+        Start();
+        var service = provider!.GetRequiredService<TimerService>();
+        service.OpenPhases = true;
+        var timersVm = new TimersViewModel(service, provider!.GetRequiredService<FieldBosses>(), provider!.GetRequiredService<MeterSettings>());
+        var now = DateTime.Now;
+        var rows = new[]
+        {
+            new TimerItem(TimerKind.Schedule, "Raumzeit-Riss", "Riss", now.AddMinutes(-3), TimeSpan.Zero, null, true, false,
+                Open: true, OpenUntil: now.AddMinutes(7).AddSeconds(12)),
+            new TimerItem(TimerKind.Schedule, "Artefakt-Belagerung", "Event", now.AddMinutes(8), TimeSpan.FromMinutes(8), null, true, false),
+            new TimerItem(TimerKind.Custom, "Gildenboss", "Custom", now.AddMinutes(42), TimeSpan.FromMinutes(42), null, true, false),
+        }.Select(i => new TimerRow(timersVm, i)).ToList();
+        foreach (var r in rows) r.Update(now);
+        Assert.True(rows[0].IsOpen);
+        Assert.StartsWith("7:1", rows[0].Remaining);
+        Assert.Equal("offen", rows[0].Status);
+        Assert.StartsWith("offen bis ", rows[0].When);
+        Assert.True(rows[1].IsSoon && !rows[1].IsOpen);
+        Assert.Equal(("beginnt in", $"beginnt um {now.AddMinutes(8):HH:mm}"), (rows[1].Phase, rows[1].When));
+        Assert.Equal("fertig in", rows[2].Phase);
+        Assert.Equal("42 Min.", rows[2].Remaining);
+        Assert.Equal("1 Std. 30 Min.", TimerFormat.Left(TimeSpan.FromMinutes(90.5)));
+
+        var strip = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = TimerPill.Gap, Margin = new Thickness(10) };
+        foreach (var r in rows) strip.Children.Add(new TimerPill { DataContext = r });
+        Shot(new Window { Width = 500, Height = 84, Content = strip }, "timer_pills_offen");
+
+        Assert.True(timersVm.OpenPhasesAvailable);
+        Assert.True(timersVm.Schedules.Single(s => s.Entry.Id == "rift").CanShowOpen);
+        Shot(new Window { Width = 1100, Height = 820, Content = new TimersView { DataContext = timersVm } }, "timer_reiter_vorschau");
+
+        var banner = new StartBannerWindow();
+        banner.ShowStart("Raumzeit-Riss", Loc.T("timer.started_open", 10));
+        banner.ShowStart("Kaisinel-Wächter", Loc.T("timer.boss_up"));
+        Frame(banner, "timer_einblendung");
+        banner.Close();
     }
 
     /// <summary>
@@ -683,6 +740,29 @@ public sealed class UiTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(stagger.Position, again.Position);
         again.Close();
+
+        // Ohne Platzierungsmodus: Ziehen mit der Maus verschiebt und speichert, außer bei „Overlays an fester Position“
+        OverlayDrag.IsFixed = () => settings.OverlaysFixed;
+        overlay.Show();
+        overlay.Position = new PixelPoint(300, 300);
+        Dispatcher.UIThread.RunJobs();
+        var grab = new Point(overlay.ClientSize.Width / 2, overlay.ClientSize.Height / 2);
+        overlay.MouseDown(grab, Avalonia.Input.MouseButton.Left);
+        overlay.MouseMove(grab + new Point(60, 40), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+        overlay.MouseUp(grab + new Point(60, 40), Avalonia.Input.MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.InRange(overlay.Position.X - 300, 60 - 12, 60 + 12);
+        Assert.InRange(overlay.Position.Y - 300, 40 - 12, 40 + 12);
+        Assert.Equal(overlay.Position.X, upstream.WindowLeft);
+        settings.OverlaysFixed = true;
+        var fixedAt = overlay.Position;
+        overlay.MouseDown(grab, Avalonia.Input.MouseButton.Left);
+        overlay.MouseMove(grab + new Point(80, 0), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+        overlay.MouseUp(grab + new Point(80, 0), Avalonia.Input.MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(fixedAt, overlay.Position);
+        settings.OverlaysFixed = false;
+        OverlayDrag.IsFixed = () => false;
         foreach (var w in new Window[] { overlay, radar, stagger }) w.Close();
     }
 

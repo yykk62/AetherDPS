@@ -1,5 +1,5 @@
 {
- "source": "Zuordnung der bekannten Dungeons (dungeons.json), geprüft am 17.10.2026 an aion2data.com, aion2.wiki.fextralife.com und namu.wiki: 11 Expeditionen (Erkundung; mit Schwierigkeit normal/hard = Eroberung), Transzendenz (Stufen). Tägliche Dungeons (Crobakhi's Secret Depository, Daeva Bio-Research Base, Odylium Repository) fehlen in dungeons.json, ihre Karten-Ids sind noch unbekannt. Unbekannte Instanzen (versiegelte Dungeons, Albtraum, Prüfungen) und die offene Welt fließen in keine Vergleiche ein.",
+ "source": "Zuordnung der bekannten Dungeons (dungeons.json), geprüft am 17.10.2026 an aion2data.com, aion2.wiki.fextralife.com und namu.wiki: 11 Expeditionen (Erkundung; mit Schwierigkeit normal/hard = Eroberung), Transzendenz (Stufen). Tägliche Dungeons (Crobakhi's Secret Depository, Daeva Bio-Research Base, Odylium Repository) fehlen in dungeons.json; ihre Karten liegen ab 900000 (900001 = Daeva-Bioforschungsbasis, Testaufnahme 18.10.2026), die übrigen Ids sind noch unbekannt. Namen von Karten, die in dungeons.json fehlen: names. Albtraum: Karte 200003 (30 Bosse mit je 10 Stufen, jede Stufe ein eigener NPC-Code; Testlauf 18.10.2026), nightmare. Unbekannte Instanzen (versiegelte Dungeons, Prüfungen) und die offene Welt fließen in keine Vergleiche ein. Eroberungen, die dungeons.json ohne Schwierigkeit führt: conquest (600032 = Draupnir-Eroberung, 600031 = Erkundung, Testaufnahme 18.10.2026). Raumzeit-Riss: kurze Instanzen 320005, 320015, 320016 und 142005 (Testlauf 18.10.2026, je Besuch ein 12-s-Zeitlimit Art 3 vor dem Verlassen, Belohnung beim Abschluss), rift.",
  "expedition": [
   600001,
   600002,
@@ -64,10 +64,50 @@
   600068,
   600069
  ],
- "daily": [],
+ "daily": [
+  900001
+ ],
  "abyssMaps": [
   20,
   21,
   22
+ ],
+ "conquest": [
+  600032
+ ],
+ "nightmare": [
+  200003
+ ],
+ "names": {
+  "900001": {
+   "de": "Daeva-Bioforschungsbasis",
+   "en": "Daeva Bio-Research Base"
+  },
+  "200003": {
+   "de": "Albtraum",
+   "en": "Nightmare"
+  },
+  "320005": {
+   "de": "Raumzeit-Riss",
+   "en": "Space-Time Rift"
+  },
+  "320015": {
+   "de": "Raumzeit-Riss",
+   "en": "Space-Time Rift"
+  },
+  "320016": {
+   "de": "Raumzeit-Riss",
+   "en": "Space-Time Rift"
+  },
+  "142005": {
+   "de": "Raumzeit-Riss",
+   "en": "Space-Time Rift"
+  }
+ },
+ "rift": [
+  320005,
+  320015,
+  320016,
+  142005
  ]
 }

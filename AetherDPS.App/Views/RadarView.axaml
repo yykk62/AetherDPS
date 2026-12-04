@@ -1,0 +1,493 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AetherDPS.App.ViewModels"
+             xmlns:views="using:AetherDPS.App.Views"
+             xmlns:l="using:AetherDPS.App.Services"
+             x:Class="AetherDPS.App.Views.RadarView"
+             x:DataType="vm:RadarViewModel">
+
+  <!-- Bot-Radar (nur Vorschau): oben Zustand und Schalter, links die Rangliste der Spieler in der Nähe,
+       rechts die Begründung des gewählten Spielers und sein Laufweg. Farbe nur für den Verdacht:
+       Glut = beobachten, Rot = auffällig. Gold bleibt „du“ und kommt hier nicht vor. -->
+  <UserControl.Styles>
+    <Style Selector="Border.level">
+      <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Mark}" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.level > TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+    </Style>
+    <Style Selector="Border.level.watch">
+      <Setter Property="Background" Value="{DynamicResource Surface.NoticeWarn}" />
+    </Style>
+    <Style Selector="Border.level.watch > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Warn}" />
+    </Style>
+    <Style Selector="Border.level.bad">
+      <Setter Property="Background" Value="{DynamicResource Surface.Boss}" />
+    </Style>
+    <Style Selector="Border.level.bad > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="Border.level.strong">
+      <Setter Property="Background" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="Border.level.strong > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Text.OnAction}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.score">
+      <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+    </Style>
+    <Style Selector="TextBlock.score.watch">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Warn}" />
+    </Style>
+    <Style Selector="TextBlock.score.bad">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="ProgressBar.sig">
+      <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+    </Style>
+    <Style Selector="ProgressBar.sig.hit">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="TextBlock.group">
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Phase}" />
+    </Style>
+    <!-- Hinweise schlagen gedämpft an (Glut, halb deckend), damit sie nicht wie Verhalten wirken -->
+    <Style Selector="ProgressBar.sig.hit.soft">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Warn}" />
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <!-- Ein Merkmal: Name, Balken (Punkte von möglichen), Punkte, darunter was gesehen wurde -->
+    <DataTemplate x:Key="SignalLine" x:DataType="vm:BotSignalLine">
+      <StackPanel Spacing="5" Margin="0,10,0,0">
+        <Grid ColumnDefinitions="112,*,52">
+          <TextBlock Text="{Binding Label}" FontWeight="Medium" VerticalAlignment="Center" />
+          <ProgressBar Grid.Column="1" Classes="trace sig" Classes.hit="{Binding Hit}" Classes.soft="{Binding Soft}"
+                       Minimum="0" Maximum="1" Value="{Binding Fraction}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Classes="num small secondary" Text="{Binding PointsText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+        <TextBlock Classes="small secondary" Text="{Binding Detail}" TextWrapping="Wrap" Margin="112,0,0,0" />
+      </StackPanel>
+    </DataTemplate>
+    <!-- NCSOFT-Profil des gewählten Spielers: Porträt, Klasse/Stufe/Kampfkraft, Ausrüstung als Kacheln (nur auf Klick geladen) -->
+    <DataTemplate x:Key="ProfileBlock" x:DataType="vm:RadarViewModel">
+      <Panel>
+        <Button Classes="quiet" IsVisible="{Binding !ShowsProfile}" Command="{Binding LoadSelectedProfileCommand}" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Image Source="{l:Icon helmet, Size=16}" Width="16" Height="16" VerticalAlignment="Center" />
+            <TextBlock Text="{l:T radar.profile_load}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding ShowsProfile}">
+          <Border Width="84" Height="112" CornerRadius="{DynamicResource Radius.Control}" ClipToBounds="True"
+                  Background="{DynamicResource Surface.WellDeep}" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="1" VerticalAlignment="Top">
+            <Panel>
+              <Image Source="{l:Icon helmet, Size=32}" Width="32" Height="32" Opacity="0.25" IsVisible="{Binding ProfilePortrait, Converter={x:Static ObjectConverters.IsNull}}" />
+              <Image Source="{Binding ProfilePortrait}" Stretch="UniformToFill" VerticalAlignment="Top" />
+            </Panel>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="6">
+            <TextBlock Text="{Binding ProfileHead}" FontWeight="Medium" IsVisible="{Binding HasProfile}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasProfile}">
+              <Border Classes="kindtag"><TextBlock Text="{Binding ProfileCombat}" /></Border>
+              <Border Classes="kindtag"><TextBlock Text="{Binding ProfileItemLevel}" /></Border>
+            </StackPanel>
+            <TextBlock Classes="small muted" Text="{Binding ProfileStatus}" TextWrapping="Wrap"
+                       IsVisible="{Binding ProfileStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ItemsControl ItemsSource="{Binding ProfileGear}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:GearRow">
+                  <Border Width="38" Height="38" Margin="0,0,5,5" CornerRadius="{DynamicResource Radius.Control}" ClipToBounds="True"
+                          Background="{DynamicResource Surface.WellDeep}" BorderBrush="{Binding NameBrush}" BorderThickness="2">
+                    <ToolTip.Tip>
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="Medium" />
+                        <TextBlock Classes="small muted" Text="{Binding Slot}" />
+                      </StackPanel>
+                    </ToolTip.Tip>
+                    <Panel>
+                      <Image Source="{Binding Icon}" Width="32" Height="32" />
+                      <TextBlock Text="{Binding EnchantText}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource Text.Primary}"
+                                 HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,0" />
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="small muted" Text="{l:T radar.profile_title}" />
+          </StackPanel>
+        </Grid>
+      </Panel>
+    </DataTemplate>
+
+    <!-- kompakt für die Fokus-Leiste: kleines Porträt, Überschrift, Werte, Ausrüstung -->
+    <DataTemplate x:Key="ProfileCompact" x:DataType="vm:RadarViewModel">
+      <Panel>
+        <Button Classes="quiet" IsVisible="{Binding !ShowsProfile}" Command="{Binding LoadSelectedProfileCommand}" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Image Source="{l:Icon helmet, Size=16}" Width="16" Height="16" VerticalAlignment="Center" />
+            <TextBlock Text="{l:T radar.profile_load}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding ShowsProfile}">
+          <Border Width="52" Height="68" CornerRadius="{DynamicResource Radius.Control}" ClipToBounds="True"
+                  Background="{DynamicResource Surface.WellDeep}" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="1" VerticalAlignment="Top">
+            <Panel>
+              <Image Source="{l:Icon helmet, Size=24}" Width="22" Height="22" Opacity="0.25" IsVisible="{Binding ProfilePortrait, Converter={x:Static ObjectConverters.IsNull}}" />
+              <Image Source="{Binding ProfilePortrait}" Stretch="UniformToFill" VerticalAlignment="Top" />
+            </Panel>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="5">
+            <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" IsVisible="{Binding HasProfile}">
+              <TextBlock Text="{Binding ProfileHead}" FontWeight="Medium" VerticalAlignment="Center" />
+              <Border Classes="kindtag"><TextBlock Text="{Binding ProfileCombat}" /></Border>
+              <Border Classes="kindtag"><TextBlock Text="{Binding ProfileItemLevel}" /></Border>
+            </WrapPanel>
+            <TextBlock Classes="small muted" Text="{Binding ProfileStatus}" TextWrapping="Wrap"
+                       IsVisible="{Binding ProfileStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ItemsControl ItemsSource="{Binding ProfileGear}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:GearRow">
+                  <Border Width="30" Height="30" Margin="0,0,4,4" CornerRadius="{DynamicResource Radius.Mark}" ClipToBounds="True"
+                          Background="{DynamicResource Surface.WellDeep}" BorderBrush="{Binding NameBrush}" BorderThickness="2">
+                    <ToolTip.Tip>
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="Medium" />
+                        <TextBlock Classes="small muted" Text="{Binding Slot}" />
+                      </StackPanel>
+                    </ToolTip.Tip>
+                    <Panel>
+                      <Image Source="{Binding Icon}" Width="26" Height="26" />
+                      <TextBlock Text="{Binding EnchantText}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource Text.Primary}"
+                                 HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,1,0" />
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Grid>
+      </Panel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <!-- ── Zustand und Schalter ─────────────────────────────── -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="24,6,24,12">
+      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <!-- Ansicht: Liste (Rangliste + Begründung) oder Umgebung (du in der Mitte) -->
+        <Border Background="{DynamicResource Surface.Well}" CornerRadius="{DynamicResource Radius.Control}" Padding="3" Margin="0,0,10,0">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button Classes="section" Classes.current="{Binding IsList}" Padding="12,5" Command="{Binding ShowListCommand}" Content="{l:T radar.view_list}" />
+            <Button Classes="section" Classes.current="{Binding IsSurround}" Padding="12,5" Command="{Binding ShowSurroundCommand}" Content="{l:T radar.view_surround}" />
+          </StackPanel>
+        </Border>
+        <Ellipse Width="9" Height="9" Fill="{DynamicResource Signal.Good}" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" />
+        <TextBlock Classes="secondary" Text="{Binding StatusText}" VerticalAlignment="Center" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <TextBlock Classes="small muted" Text="{Binding Notice}" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <Button Classes="quiet" Content="{l:T radar.copy_flagged}" Command="{Binding CopyFlaggedCommand}" ToolTip.Tip="{l:T radar.copy_flagged_tip}" />
+        <Button Classes="quiet" Content="{Binding RunButton}" Command="{Binding ToggleRunningCommand}" />
+      </StackPanel>
+    </Grid>
+
+    <Panel>
+      <!-- Leer -->
+      <StackPanel IsVisible="{Binding ShowEmpty}" Spacing="8" MaxWidth="600" HorizontalAlignment="Left" Margin="32,28,32,0">
+        <TextBlock Classes="display" Text="{l:T radar.empty_title}" />
+        <TextBlock Classes="lead" Text="{l:T radar.empty_text}" TextWrapping="Wrap" />
+        <TextBlock Classes="small muted" Text="{l:T radar.local_note}" TextWrapping="Wrap" Margin="0,8,0,0" />
+      </StackPanel>
+
+      <!-- ── Umgebung: du in der Mitte, Karte darunter, alle in Reichweite ── -->
+      <DockPanel IsVisible="{Binding IsSurround}">
+        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="0,1,0,0" Padding="24,10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="small secondary" Text="{l:T radar.trails}" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding TrailMinuteOptions}" SelectedItem="{Binding SelectedTrailMinutes}" DisplayMemberBinding="{Binding Value}" MinWidth="96" />
+            <TextBlock Classes="small secondary" Text="{l:T radar.trail_of}" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding TrailCountOptions}" SelectedItem="{Binding SelectedTrailCount}" DisplayMemberBinding="{Binding Value}" MinWidth="96" />
+            <CheckBox IsChecked="{Binding AllNames}" Content="{l:T radar.all_names}" Margin="14,0,0,0" />
+          </StackPanel>
+        </Border>
+        <StackPanel DockPanel.Dock="Bottom" Margin="24,8,24,14" Spacing="3">
+          <TextBlock Classes="small secondary" Text="{Binding SightText}" TextWrapping="Wrap" />
+          <!-- Legende mit Farbmustern -->
+          <WrapPanel Orientation="Horizontal">
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,2">
+              <Ellipse Width="10" Height="10" Fill="{DynamicResource Signal.Bad}" VerticalAlignment="Center" />
+              <TextBlock Classes="small secondary" Text="{l:T radar.level.suspicious}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,2">
+              <Ellipse Width="10" Height="10" Fill="{DynamicResource Signal.Warn}" VerticalAlignment="Center" />
+              <TextBlock Classes="small secondary" Text="{l:T radar.level.watch}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,2">
+              <Ellipse Width="10" Height="10" Fill="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
+              <TextBlock Classes="small secondary" Text="{l:T radar.level.normal}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,2">
+              <Ellipse Width="12" Height="12" Stroke="{DynamicResource Accent.Phase}" StrokeThickness="2" VerticalAlignment="Center" />
+              <TextBlock Classes="small secondary" Text="{l:T radar.signal.group}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Classes="small muted" Text="{l:T radar.surround_hint}" VerticalAlignment="Center" Margin="0,0,0,2" />
+          </WrapPanel>
+          <TextBlock Classes="small warn" Text="{Binding SurroundNote}" TextWrapping="Wrap"
+                     IsVisible="{Binding SurroundNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <!-- Spieler im Fokus: kurze Begründung unter Karte und Legende, die Karte bleibt -->
+          <Border IsVisible="{Binding HasFocus}" Background="{DynamicResource Surface.Well}" BorderBrush="{DynamicResource Line.Frame}"
+                  BorderThickness="1" CornerRadius="{DynamicResource Radius.Well}" Padding="18,14" Margin="0,10,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="6">
+                <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="4">
+                  <SelectableTextBlock Text="{Binding DetailName}" FontFamily="{DynamicResource Font.Display}" FontSize="22" FontWeight="SemiBold" />
+                  <Border Classes="level" Classes.watch="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsWatch}}"
+                          Classes.bad="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsSuspicious}}"
+                          Classes.strong="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsLikely}}">
+                    <TextBlock Text="{Binding DetailLevel}" />
+                  </Border>
+                  <TextBlock Classes="small muted" Classes.group="{Binding DetailIsBotGroup}" Text="{Binding DetailGroupLabel}" VerticalAlignment="Center"
+                             IsVisible="{Binding HasPartners}" Margin="6,0,0,0" />
+                  <ItemsControl ItemsSource="{Binding Partners}" IsVisible="{Binding HasPartners}" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="4" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Classes="icon" Padding="4,2" ToolTip.Tip="{l:T radar.group_jump}"
+                                Command="{Binding $parent[UserControl].((vm:RadarViewModel)DataContext).PickFromMapCommand}" CommandParameter="{Binding}">
+                          <TextBlock Classes="small" Text="{Binding}" TextDecorations="Underline" Foreground="{DynamicResource Text.Secondary}" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </WrapPanel>
+                <TextBlock Classes="small muted" Text="{Binding DetailSeen}" TextWrapping="Wrap" />
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ProfileCompact}" Margin="0,4,0,2" />
+                <!-- die stärksten Merkmale -->
+                <ItemsControl ItemsSource="{Binding FocusSignals}" Margin="0,4,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BotSignalLine">
+                      <Grid ColumnDefinitions="120,60,*" Margin="0,2">
+                        <TextBlock Text="{Binding Label}" FontWeight="Medium" />
+                        <TextBlock Grid.Column="1" Classes="small" Text="{Binding PointsText}" Foreground="{DynamicResource Signal.Bad}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Classes="small secondary" Text="{Binding Detail}" TextWrapping="Wrap" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="small secondary" Text="{l:T radar.focus_clean}" IsVisible="{Binding !FocusHasSignals}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="8" Margin="20,0,0,0" HorizontalAlignment="Right">
+                <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Right">
+                  <StackPanel HorizontalAlignment="Right">
+                    <TextBlock Classes="num score" Classes.watch="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsWatch}}"
+                               Classes.bad="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsBad}}"
+                               Text="{Binding DetailScore}" FontSize="32" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    <TextBlock Classes="small muted" Text="{l:T radar.of_100}" HorizontalAlignment="Right" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="icon" VerticalAlignment="Top" Margin="12,0,0,0" Command="{Binding ClearFocusCommand}" ToolTip.Tip="{l:T notice.close}">
+                    <Image Source="{l:Icon close, Size=14}" Width="14" Height="14" />
+                  </Button>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                  <Button Classes="icon" Padding="10,6" Command="{Binding CopyNameCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                      <Image Source="{l:Icon copy, Size=16}" Width="16" Height="16" VerticalAlignment="Center" />
+                      <TextBlock Classes="small secondary" Text="{l:T radar.copy_name}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="quiet" Content="{l:T radar.focus_full}" Command="{Binding OpenFocusInListCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </StackPanel>
+        <Border Classes="well" Margin="24,4,24,0" Padding="0" ClipToBounds="True">
+          <views:RadarSurroundView Players="{Binding SurroundPlayers}" Map="{Binding SurroundMap}"
+                                   Center="{Binding SurroundCenter}" CenterIsSelf="{Binding SurroundCenterIsSelf}"
+                                   SightMeters="{Binding SightMeters}" SelfLabel="{l:T radar.you}" CountText="{Binding SurroundCount}"
+                                   PickCommand="{Binding PickFromMapCommand}" FontFamily="{DynamicResource Font.Ui}" />
+        </Border>
+      </DockPanel>
+
+      <Grid ColumnDefinitions="380,*" IsVisible="{Binding ShowListGrid}">
+        <!-- ── Rangliste ─────────────────────────────────────── -->
+        <Border BorderBrush="{DynamicResource Line.Frame}" BorderThickness="0,1,1,0">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Classes="small muted" Text="{l:T radar.local_note}" TextWrapping="Wrap" Margin="22,10,16,14" />
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Margin="12,10,12,10">
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BotRadarRow">
+                    <Button Classes="runrow" Classes.current="{Binding IsSelected}" Classes.dim="{Binding !Present}"
+                            Command="{Binding $parent[UserControl].((vm:RadarViewModel)DataContext).SelectCommand}" CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="26,*,Auto" RowDefinitions="Auto,Auto">
+                        <TextBlock Grid.RowSpan="2" Classes="num muted" Text="{Binding Rank}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                          <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="small score" Classes.watch="{Binding IsWatch}" Classes.bad="{Binding Band, Converter={x:Static vm:RadarConv.IsBad}}"
+                                     Text="{Binding LevelText}" IsVisible="{Binding IsFlagged}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="small muted" Margin="0,3,0,0" TextTrimming="CharacterEllipsis">
+                          <Run Text="{Binding GroupText}" Foreground="{Binding IsBotGroup, Converter={x:Static vm:RadarConv.GroupBrush}}" />
+                          <Run Text="  " />
+                          <Run Text="{Binding StateText}" />
+                          <Run Text="  " />
+                          <Run Text="{Binding Meta}" />
+                        </TextBlock>
+                        <StackPanel Grid.Column="2" Grid.RowSpan="2" Spacing="0" VerticalAlignment="Center" Margin="10,0,0,0" IsVisible="{Binding IsFlagged}">
+                          <TextBlock Classes="num score" Classes.watch="{Binding IsWatch}" Classes.bad="{Binding Band, Converter={x:Static vm:RadarConv.IsBad}}"
+                                     Text="{Binding Score}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                          <TextBlock Classes="small muted num" Text="{Binding TrendText}" HorizontalAlignment="Right"
+                                     IsVisible="{Binding TrendText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <!-- Unauffällige: eine Zeile zum Aufklappen statt vieler Nullen -->
+              <Button Classes="icon" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,10" Margin="0,4,0,0"
+                      Command="{Binding ToggleCalmCommand}" IsVisible="{Binding HasCalmToggle}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Image Source="{Binding ShowCalm, Converter={x:Static vm:NoticeConv.ChevronUpElseDown}}" Width="12" Height="12" VerticalAlignment="Center" />
+                  <TextBlock Classes="small muted" Text="{Binding CalmToggleText}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+
+        <!-- ── Gewählter Spieler ─────────────────────────────── -->
+        <Border Grid.Column="1" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="0,1,0,0">
+          <Panel>
+            <StackPanel IsVisible="{Binding !HasSelection}" Margin="28,24" Spacing="6" MaxWidth="520" HorizontalAlignment="Left">
+              <TextBlock Classes="title" Text="{l:T radar.pick_title}" />
+              <TextBlock Classes="lead" Text="{l:T radar.pick_text}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelection}">
+              <StackPanel Spacing="16" Margin="20,20,24,28">
+                <!-- Gruppe „Spieler“: Name, Einstufung, Punktzahl, NCSOFT-Profil -->
+                <Border Classes="panel" Padding="24,18,24,20">
+                <StackPanel Spacing="18">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                      <SelectableTextBlock Text="{Binding DetailName}" FontFamily="{DynamicResource Font.Display}" FontSize="28" FontWeight="SemiBold" />
+                      <Border Classes="level" Classes.watch="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsWatch}}"
+                              Classes.bad="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsSuspicious}}"
+                              Classes.strong="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsLikely}}">
+                        <TextBlock Text="{Binding DetailLevel}" />
+                      </Border>
+                      <Button Classes="icon" Padding="10,6" Command="{Binding CopyNameCommand}" VerticalAlignment="Center" ToolTip.Tip="{l:T radar.report_hint}">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <Image Source="{l:Icon copy, Size=16}" Width="16" Height="16" VerticalAlignment="Center" />
+                          <TextBlock Classes="small secondary" Text="{l:T radar.copy_name}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                    <TextBlock Classes="secondary" Text="{Binding DetailMeta}" IsVisible="{Binding DetailMeta, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="small muted" Text="{Binding DetailSeen}" TextWrapping="Wrap" />
+                    <!-- Gruppe: Partner zum Anklicken (Violett = Gruppe, auch im Laufweg) -->
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,6,0,0" IsVisible="{Binding HasPartners}">
+                      <TextBlock Classes="small muted" Classes.group="{Binding DetailIsBotGroup}" Text="{Binding DetailGroupLabel}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                      <ItemsControl ItemsSource="{Binding Partners}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <!-- Partner zum Anklicken: unterstrichen, damit man sieht, dass es ein Sprung ist -->
+                            <Button Classes="icon" Padding="6,3" Margin="0,0,4,0" ToolTip.Tip="{l:T radar.group_jump}"
+                                    Command="{Binding $parent[UserControl].((vm:RadarViewModel)DataContext).SelectByNameCommand}" CommandParameter="{Binding}">
+                              <TextBlock Text="{Binding}" TextDecorations="Underline" Foreground="{DynamicResource Text.Secondary}" />
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <TextBlock Classes="num score" Classes.watch="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsWatch}}"
+                               Classes.bad="{Binding DetailBand, Converter={x:Static vm:RadarConv.IsBad}}"
+                               Text="{Binding DetailScore}" FontSize="40" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    <TextBlock Classes="small muted" Text="{l:T radar.of_100}" HorizontalAlignment="Right" />
+                  </StackPanel>
+                </Grid>
+
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ProfileBlock}" />
+                </StackPanel>
+                </Border>
+
+                <Grid ColumnDefinitions="*,16,380">
+                  <!-- Gruppe „Verhalten“: je Merkmal Balken (Punkte von möglichen) und was gesehen wurde -->
+                  <Border Classes="panel" VerticalAlignment="Top">
+                  <StackPanel Spacing="4">
+                    <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+                      <Image Source="{l:Icon radar, Size=20}" />
+                      <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T radar.signals_hard}" />
+                    </Grid>
+                    <Border Classes="rule" />
+                    <ItemsControl ItemsSource="{Binding HardSignals}" ItemTemplate="{StaticResource SignalLine}" />
+                    <TextBlock Classes="section" Text="{l:T radar.signals_soft}" Margin="0,22,0,4" />
+                    <Border Classes="rule" />
+                    <ItemsControl ItemsSource="{Binding SoftSignals}" ItemTemplate="{StaticResource SignalLine}" />
+                    <TextBlock Classes="small muted" Text="{l:T radar.disclaimer}" TextWrapping="Wrap" Margin="0,16,0,0" />
+                  </StackPanel>
+                  </Border>
+
+                  <!-- Gruppe „Laufweg“ -->
+                  <Border Grid.Column="2" Classes="panel tight" VerticalAlignment="Top">
+                  <StackPanel Spacing="8">
+                    <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+                      <Image Source="{l:Icon compass, Size=20}" />
+                      <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T radar.path}" />
+                    </Grid>
+                    <Border Classes="well" Height="360" Padding="4" ClipToBounds="True">
+                      <views:RadarPathView Points="{Binding DetailPath}" Label="{Binding DetailPathLabel}"
+                                           OtherPaths="{Binding DetailPartnerPaths}" OtherBrush="{DynamicResource Accent.Phase}" SharedSpots="{Binding DetailSharedSpots}" Map="{Binding DetailMap}" Self="{Binding DetailSelf}" HeadLabel="{l:T radar.path_last}"
+                                           PathBrush="{DynamicResource Text.Secondary}" StopBrush="{DynamicResource Line.Tick}"
+                                           HitBrush="{DynamicResource Signal.Bad}" HeadBrush="{DynamicResource Text.Primary}"
+                                           LabelBrush="{DynamicResource Text.Muted}" FontFamily="{DynamicResource Font.Ui}" />
+                    </Border>
+                    <TextBlock Classes="small muted" Text="{Binding DetailPathCaption}" TextWrapping="Wrap" />
+                    <TextBlock Classes="small muted" Text="{l:T radar.report_hint}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                  </StackPanel>
+                  </Border>
+                </Grid>
+              </StackPanel>
+            </ScrollViewer>
+          </Panel>
+        </Border>
+      </Grid>
+    </Panel>
+  </DockPanel>
+</UserControl>

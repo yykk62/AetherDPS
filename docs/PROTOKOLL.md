@@ -23,7 +23,7 @@ Stand: Oktober 2026, ausgelesen aus RATmeter, NOIA2 und a2kit. Die maßgebliche 
 | `0x3641` | Mob/Beschwörung erscheint |
 | `0x382A`, `0x382B` | Buffs |
 | `0x3633` | eigener Charakter |
-| `0x3645` | andere Spieler |
+| `0x3645` | andere Spieler: `[Entity varint] 4 Byte, Flag, varint Länge, Name`, 8 Byte nach dem Namen `x y z f32` (Position beim Erscheinen), danach Aussehen und Ausrüstung (rund 1,4 KB, nicht einzeln gelesen) |
 | `0x3620` | Verknüpfung globale ↔ Session-ID |
 | `0x3649` | Charakterwerte |
 | `0x9702` | Gruppe |
@@ -33,9 +33,15 @@ Stand: Oktober 2026, ausgelesen aus RATmeter, NOIA2 und a2kit. Die maßgebliche 
 | `0x3621` | Karte geladen: `u32 Zähler, u32 Karten-Id`. Instanzen haben Ids ab 600000 = Dungeon-Id mit Schwierigkeit (A2Tools). In der EU-Aufnahme: Draupnir 600032, Verteron 1010 |
 | `0x9101` | Feldboss-Liste der Karte, jede Sekunde solange die Karte im Spiel offen ist: `u16 0, Karte u32, Anzahl u8, n × (lebt u8, Slot varint, [lebt: x y z f32], [u8?], Zeit i64 ms)`. Slot = Karte×100+Platz (Eltnen/Morheim: NPC-Code). Zeit = seit wann er lebt bzw. Respawn. Geprüft an EU-Aufnahme (Verteron, 24 Bosse) |
 | `0x6100` | Zeitlimit im Dungeon: `Karte u32, Art u8, Start i64 ms, Ende i64 ms`. Draupnir: Art 1 = 30 s Start-Countdown, Art 2 = 60 Min. |
+| `0x371B` / `0x371C` / `0x371A` | Bewegung einer Einheit (Spieler und Mobs): losgehen / unterwegs (etwa 1×/s) / stehen bleiben. `[Entity varint] 2 Byte, x y z f32, u16 Blickrichtung` (beim Stehenbleiben nur einmal). Geprüft an EU-Aufnahme und live (17.10.2026) |
+| `0x371D` | Schritt einer Einheit (10×/s): `[Entity varint] Flags, kleine relative Werte, Blickrichtung`. Nicht genutzt, die absoluten Positionen aus `0x371C` reichen |
+| `0x3729`, `0x372A`, `0x372F` | Bewegung von Mobs bzw. Projektilen mit Zielrichtung (Floats), nicht genutzt |
+| `0x3802` | Skill benutzt: `[Entity varint] u8, Skill u32, …`. Kommt für alle Einheiten in Sichtweite, auch ohne Treffer und ohne laufenden Meter (Bot-Radar) |
 | `0x8D21` | Kampf an/aus eines Mobs: `[Mob varint] 00 {00/01}` (laut Aion2Flow/TK; noch nicht genutzt) |
 | `0x9707` | Beitrittsanfrage an deine Gruppe (Name, Klasse, Kampfkraft, Server; laut TK-open-public/Waffle; in EU noch nicht gesehen, noch nicht genutzt) |
 | `0x3804` mit Skill 0 | normaler Angriff eines Mobs (z. B. auf dich) – RATmeter verwirft ihn, wir nutzen ihn für den Todes-Rückblick |
+
+**Reichweite** (gemessen an 7 Draupnir-Replays, 19.10.2026): Schaden der Gruppe am Boss kommt aus der ganzen Instanz (über 250 m), ebenso Stagger-Leiste und Skill-Pakete des Bosses. Treffer von Mobs auf *andere* Spieler kommen nur aus der Nähe: 95 % aus höchstens 40–65 m, kaum einer über 80 m. Wer als Läufer die Teleporter aktiviert, sieht am Boss also Schaden und Stagger, aber nicht, wen der Boss trifft (`ReplayAnalysis.SightRange`, `AwaySpans`).
 
 **Schadenspaket:**
 1. `target varint`

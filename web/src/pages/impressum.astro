@@ -4,14 +4,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
 
 const file = path.resolve(process.cwd(), '.impressum.json');
 if (!fs.existsSync(file)) throw new Error('web/.impressum.json fehlt (Name, Anschrift, E-Mail für das Impressum), siehe web/README.md');
 const i = JSON.parse(fs.readFileSync(file, 'utf8')) as { name: string; street: string; city: string; country: string; email: string };
 ---
 <Base title="Impressum" description="Impressum von aetherdps.com">
-  <div class="wrap prose">
-    <header class="page-head"><h1>Impressum</h1></header>
+  <PageHead title="Impressum" />
+  <div class="wrap prose page">
 
     <h2>Angaben gemäß § 5 DDG</h2>
     <p>{i.name}<br />{i.street}<br />{i.city}<br />{i.country}</p>
@@ -25,14 +26,13 @@ const i = JSON.parse(fs.readFileSync(file, 'utf8')) as { name: string; street: s
     <h2>Hinweis</h2>
     <p>
       AetherDPS ist ein kostenloses, inoffizielles Fan-Projekt und steht in keiner Verbindung zu NCSOFT. AION 2, die
-      Spielinhalte, Namen und Bilder aus dem Spiel sind Eigentum von NCSOFT. Inhalte des Cheat Sheets und der Checkliste
-      stammen mit Erlaubnis von <a href="https://wakayashi.gg/aion2">Wakayashi</a>.
+      Spielinhalte, Namen und Bilder aus dem Spiel sind Eigentum von NCSOFT. Inhalte und Bilder des Cheat Sheets stammen
+      von <a href="https://wakayashi.gg/aion2">Wakayashi</a>.
     </p>
     <p>Für Inhalte externer Links sind ausschließlich deren Betreiber verantwortlich.</p>
   </div>
 </Base>
 
 <style>
-  .prose { max-width: 780px; }
-  .prose h2 { font-size: 1.2rem; margin-top: 2rem; }
+  .page { padding-bottom: 8px; }
 </style>

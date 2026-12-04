@@ -1,158 +1,274 @@
 ---
-// Inhalte von Wakayashi (wakayashi.gg/aion2#sheet), mit Erlaubnis übernommen und mit Nennung.
+// Inhalte und Bilder von Wakayashi (wakayashi.gg/aion2#sheet), mit Erlaubnis übernommen und mit Nennung.
+// Bilder liegen in public/img/sheet (einmal geladen, damit die Seite nichts von fremden Servern lädt).
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
 import Credit from '../components/Credit.astro';
 import { t } from '../i18n';
 
-const tabs = [
-  ['leveling', 'Leveling'],
-  ['level45', 'Level 45'],
+const img = (name: string) => `/img/sheet/${name}.webp`;
+const sections = [
+  ['leveling', 'Leveling bis 45'],
+  ['level45', 'Mit Level 45'],
   ['currency', 'Währungen'],
   ['abyss', 'Abyss'],
 ];
+const currencies = [
+  ['kinah-unbound', 'Kinah, ungebunden', 'Handelbar. Unbedingt von den Twinks auf den Main schieben.'],
+  ['kinah-bound', 'Kinah, gebunden', 'Main-Gear an die Twinks weitergeben und das gebundene Kinah fürs Crafting nutzen.'],
+  ['qunah', 'Qunah', 'Premium-Währung. Mit Euro aufladen oder, mit Mitgliedschaft, Kinah in Qunah tauschen.'],
+  ['abyss-points', 'Abyss-Punkte', 'Aus dem Abyss, aus Aufträgen, Supply Requests und dem Season-Pass. Anfangs vor allem für Stigma-Punkte.'],
+  ['centuryroot-token', 'Centuryroot-Token', 'Marken aus der Shugofesta. In Global holen wir darüber ebenfalls Stigma-Punkte.'],
+  ['daeva-pass-coin', 'Daeva Pass Shop Coin', 'Für den Season-Pass-Shop.'],
+  ['daeva-pass-coin-returning', 'Daeva Pass Shop Coin: Returning', 'Ebenfalls für den Season-Pass.'],
+  ['phantasmal-fragment', 'Phantasmal Fragment', 'Aus dem Albtraum-Dungeon, für den Albtraum-Shop.'],
+  ['subjugation-mark', 'Subjugation Mark', 'Aus Ordeal-Expeditionen, einem der härtesten Inhalte. In Global vermutlich noch nicht dabei.'],
+];
+const collect = [
+  ['map-stronghold-unknown', 'map-stronghold', 'Festung', 'Stronghold', 'Kleiner Solo-Dungeon: Dinge einsammeln, am Ende ein Boss.'],
+  ['map-sealed-dungeon-unknown', 'map-sealed-dungeon', 'Versiegelter Dungeon', 'Sealed Dungeon', 'Solo-Instanz mit Rätsel, Mini-Event oder Boss.'],
+  ['map-feather', 'map-feather-collected', 'Feder', 'Feather', 'Leuchtet in der Open World, einfach einsammeln. Rechts: schon eingesammelt.'],
+];
 ---
-<Base title={t('sheet.title')} description="AION 2 Cheat Sheet: Leveling bis 45, Level-45-Inhalte, Währungen und Abyss auf einen Blick.">
-  <div class="wrap">
-    <PageHead image="/img/cheat-sheet.webp" eyebrow="AION 2 · Launch" title={t('sheet.title')} lead={t('sheet.lead')} />
+<Base title={t('sheet.title')} description="AION 2 Cheat Sheet: Leveling bis 45, Inhalte ab Level 45, Währungen und Abyss auf einen Blick, mit Bildern.">
+  <PageHead image="/img/cheat-sheet.webp" title={t('sheet.title')} lead={t('sheet.lead')}>
     <Credit href="https://wakayashi.gg/aion2#sheet" />
+  </PageHead>
 
-    <div class="tabs" role="tablist">
-      {tabs.map(([id, label], i) => (
-        <button role="tab" id={`tab-${id}`} aria-controls={id} aria-selected={i === 0 ? 'true' : 'false'}>{label}</button>
-      ))}
+  <div class="wrap sheet">
+    <nav class="toc" aria-label={t('sheet.toc')}>
+      <ol>{sections.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}</ol>
+    </nav>
+
+    <div class="content">
+      <section id="leveling">
+        <h2>Leveling bis 45</h2>
+        <h3>Quests auf der Karte</h3>
+        <ul class="symbols">
+          <li><img src={img('map-main-quest')} alt="Symbol Hauptquest" width="56" height="56" /><div><strong>Gelb: Hauptquest</strong><span class="secondary">Verfolgen.</span></div></li>
+          <li><img src={img('map-side-quest')} alt="Symbol Nebenquest" width="56" height="56" /><div><strong>Grün: Nebenquest</strong><span class="secondary">Alle unterwegs mitnehmen. Am Ende willst du sie ohnehin.</span></div></li>
+        </ul>
+
+        <div class="tip">
+          <h3>Twinks zuerst auf 22</h3>
+          <p>Spielst du mehrere Charaktere, zieh alle sofort auf Level 22. Erst ab da regeneriert die Energie für Expeditionen und Transzendenz. Dauer: ca. 70–90 Minuten.</p>
+        </div>
+        <div class="tip with-img">
+          <div>
+            <h3>Erkundungen nicht looten</h3>
+            <p>Während der Hauptquest kommen Erkundungs-Expeditionen (Exploration). Die Kiste am Ende liegen lassen, auch für die Hauptquest: Sie kostet Energie, die du später für Eroberungen (Conquest) brauchst.</p>
+          </div>
+          <img src={img('banner-exploration')} alt="Banner einer Erkundung (Exploration)" width="352" height="108" loading="lazy" />
+        </div>
+
+        <h3>Aufstiegs-Leiste <span class="en">Ascension Gauge</span></h3>
+        <p>Die rote Leiste muss in jeder Phase der Hauptquest auf 100 % stehen, sonst geht es nicht weiter. Punkte gibt es für Episoden-, Regional- und Aufstiegsquests, Versiegelte Dungeons und Festungen.</p>
+        <div class="figs">
+          <figure class="well"><img src={img('ascension-gauge-bar')} alt="Die Aufstiegs-Leiste" width="340" height="62" loading="lazy" /><figcaption>Die Leiste im Spiel</figcaption></figure>
+          <figure class="well"><img src={img('ascension-gauge-tooltip')} alt="Tooltip mit den Punktequellen" width="380" height="465" loading="lazy" /><figcaption>Woher die Punkte kommen</figcaption></figure>
+        </div>
+
+        <h3>Unterwegs einsammeln</h3>
+        <p>Festungen, Versiegelte Dungeons und Federn beim Questen direkt mitnehmen, am Ende holst du sowieso alle nach. Auf der Karte steht erst ein „?“ (links), nah dran wird es zum Symbol (rechts).</p>
+        <ul class="symbols pairs">
+          {collect.map(([a, b, name, en, text]) => (
+            <li>
+              <span class="pair"><img src={img(a)} alt="" width="48" height="48" loading="lazy" /><img src={img(b)} alt="" width="48" height="48" loading="lazy" /></span>
+              <div><strong>{name} <span class="en">{en}</span></strong><span class="secondary">{text}</span></div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section id="level45">
+        <h2>Mit Level 45</h2>
+        <h3>Expeditionen</h3>
+        <p>Dungeons heißen in AION 2 Expeditionen. Erkundungen (Exploration) sind Level-Dungeons und lohnen sich meist nicht, Eroberungen (Conquest) sind das Ziel. Dafür sparst du die Energie.</p>
+        <div class="banners">
+          <img src={img('banner-expedition')} alt="Banner Expedition" width="302" height="103" loading="lazy" />
+          <img src={img('banner-conquest')} alt="Banner Eroberung (Conquest)" width="303" height="148" loading="lazy" />
+        </div>
+        <ul>
+          <li><strong>Energie stapeln:</strong> 4–7 Tage lang, dann läuft sie über.</li>
+          <li><strong>Zum EU-Release 2-Sterne-Eroberungen:</strong> Wer den Leveling-Content komplett abgefarmt hat, hat genug Gearscore, um direkt mit 2 Sternen zu starten.</li>
+          <li><strong>Urugugu Canyon (2 Sterne):</strong> gibt Waffen. Die wollen wir lieber craften.</li>
+        </ul>
+        <div class="tip with-img">
+          <div>
+            <h3>Vakron Sky Island (2 Sterne)</h3>
+            <p>Der ideale Dungeon, mit einzigartigen Rüstungsteilen.</p>
+          </div>
+          <img src={img('expedition-vakron')} alt="Expedition Vakron Sky Island" width="267" height="101" loading="lazy" />
+        </div>
+
+        <h3>Events neben der Minimap</h3>
+        <div class="events">
+          <article class="well">
+            <div class="ev-head"><img src={img('event-dimensional-invasion')} alt="" width="48" height="48" loading="lazy" /><div><strong>Dimensions-Invasion</strong><span class="tag est">{t('common.unconfirmed')}</span></div></div>
+            <p class="secondary">Vermutlich zur halben Stunde (2:30, 3:30 …).</p>
+            <img class="ev-shot" src={img('event-dimensional-invasion-minimap')} alt="Symbol der Dimensions-Invasion neben der Minimap" width="500" height="348" loading="lazy" />
+          </article>
+          <article class="well">
+            <div class="ev-head"><img src={img('event-shugo')} alt="" width="48" height="48" loading="lazy" /><div><strong>Shugofesta</strong></div></div>
+            <p class="secondary">Zu jeder vollen Stunde. Erst mit Level 45: Auf Max-Level gibt es deutlich mehr Loot, und die Schlüssel gibt es nur täglich.</p>
+            <img class="ev-shot" src={img('event-shugo-minimap')} alt="Symbol der Shugofesta neben der Minimap" width="310" height="160" loading="lazy" />
+          </article>
+        </div>
+        <p class="small muted">Die nächsten Termine stehen im <a href="/timer">Timer</a>.</p>
+
+        <div class="tip with-img">
+          <div>
+            <h3>Raum-Zeit-Riss <span class="en">Spacetime Rift</span></h3>
+            <p>Festungen und Versiegelte Dungeons gibt es auch auf der anderen Fraktionsseite: als Asmodier bei den Elyos, als Elyos bei den Asmodiern. Federn nicht.</p>
+          </div>
+          <img src={img('map-spacetime-rift')} alt="Symbol des Raum-Zeit-Risses auf der Karte" width="80" height="80" loading="lazy" />
+        </div>
+        <ul>
+          <li>Rüber geht es über den Riss: alle 3 Stunden für 10 Minuten offen, auf der Karte als lila Spirale, mit mehreren Eingängen.</li>
+          <li>Mit Level 45 kommen Riss-Nebenquests, die dich ohnehin rüberschicken.</li>
+          <li><strong>PvE-Modus lassen:</strong> Mit PvP an wirst du drüben meist schnell getötet.</li>
+        </ul>
+
+        <h3>Tägliche Aufträge <span class="en">Duty</span></h3>
+        <div class="split">
+          <ul>
+            <li><strong>5× täglich, erst mit Level 45:</strong> die Aufträge jeden Tag fünfmal erledigen, aber erst auf Max-Level.</li>
+            <li><strong>Belohnung wählen:</strong> Schlüssel und Pet-Kristalle auswählen.</li>
+            <li><strong>Zufallsloot:</strong> Je weiter links ein Item in der Liste steht, desto wahrscheinlicher bekommst du es.</li>
+          </ul>
+          <figure class="well"><img src={img('duty-rewards')} alt="Belohnungen eines Auftrags" width="550" height="400" loading="lazy" /><figcaption>Belohnungen eines Auftrags</figcaption></figure>
+        </div>
+
+        <h3>Draupnir-Statue</h3>
+        <p>Unter Erfolge → Dungeon → Draupnir gibt es eine Aufgabe: die 1-Sterne-Eroberung Draupnir 10× schaffen. Belohnung ist die einzigartige Statue <em>Transcendent Bakarma</em>. Ins Pantheon gestellt gibt sie Freiheit, Tod und Raum je +12.</p>
+        <figure class="well wide"><img src={img('draupnir-achievement')} alt="Erfolg Draupnir mit der Statue als Belohnung" width="1400" height="645" loading="lazy" /><figcaption>Der Erfolg im Spiel</figcaption></figure>
+        <div class="tip with-img">
+          <div>
+            <h3>Keine Energie verschwenden</h3>
+            <p>Pro Woche kannst du 10× mitlaufen, um anderen zu helfen. Die Kiste am Ende nicht looten, dann bleibt die Energie gespart. Den Wochenzähler (10/10) zeigt das Eintrittsfenster.</p>
+          </div>
+          <img src={img('draupnir-entry-requirements')} alt="Eintrittsfenster mit Wochenzähler" width="512" height="125" loading="lazy" />
+        </div>
+        <p class="muted">Aus Taiwan und Korea: Wer unter 5 % des Schadens macht, darf die Kiste nicht öffnen, der Erfolg zählt trotzdem. Das kostet weder Energie noch Hilfe-Einträge. Einer muss aber den Schaden machen, ideal sind Twinks von Freunden, während die Mains durchrotieren. Ob das im EU-Release noch geht, ist offen.</p>
+      </section>
+
+      <section id="currency">
+        <h2>Währungen</h2>
+        <ul class="currencies">
+          {currencies.map(([file, name, text]) => (
+            <li><img src={img(`currency-${file}`)} alt="" width="56" height="56" loading="lazy" /><div><strong>{name}</strong><span class="secondary">{text}</span></div></li>
+          ))}
+        </ul>
+        <div class="split">
+          <div class="tip">
+            <h3>Kinah: gebunden zuerst</h3>
+            <p>Das Währungsfenster zeigt Kinah als Summe aus gebundenem und ungebundenem. Ausgegeben wird immer zuerst das gebundene, danach das ungebundene.</p>
+          </div>
+          <figure class="well"><img src={img('currency-window')} alt="Das Währungsfenster im Spiel" width="561" height="520" loading="lazy" /><figcaption>Das Währungsfenster</figcaption></figure>
+        </div>
+      </section>
+
+      <section id="abyss">
+        <h2>Abyss</h2>
+        <figure class="banner-fig"><img src={img('abyss-reshanta')} alt="Chaotische Untere Ebene von Reshanta" width="586" height="210" loading="lazy" /></figure>
+        <p>Der Abyss liegt in Reshanta. Das Fenster zeigt auch, wann die nächste Belagerung (Next Siege) ansteht.</p>
+        <h3>Zugang</h3>
+        <div class="split">
+          <ul>
+            <li><strong>Mindest-Gearscore:</strong> Ohne kommst du nicht rein. In Taiwan und Korea waren es Level 45 und Item-Level 1.000, im Global-Release wird der Wert abweichen.</li>
+            <li><strong>Zeitlimit pro Woche:</strong> Die Basis-Nutzungszeit ist begrenzt (z. B. 14 Stunden). Mit Special-Quai- oder Tsenka-Mitgliedschaft verdoppelt sie sich, beim Abschließen gibt es sofort 7 Stunden dazu.</li>
+          </ul>
+          <div class="stack">
+            <figure class="well"><img src={img('abyss-entry-requirements')} alt="Eintrittsvoraussetzungen" width="605" height="230" loading="lazy" /><figcaption>Eintrittsvoraussetzungen</figcaption></figure>
+            <figure class="well"><img src={img('abyss-usage-time')} alt="Nutzungszeit im Abyss" width="686" height="358" loading="lazy" /><figcaption>Nutzungszeit</figcaption></figure>
+          </div>
+        </div>
+        <h3>Wochenziel</h3>
+        <div class="split">
+          <div>
+            <p>Im Abyss willst du jede Woche dein Abyss-Punkte-Cap erreichen, über Monster-Farming oder PvP. Das Cap wächst mit den Wochen. Wer später einsteigt, verliert also keine Punkte.</p>
+            <div class="tip"><p>Im selben Fenster steht das <strong>tägliche Kinah-Limit</strong> für gebundenes Kinah (Reset um 05:00). Das farmst du in der Open World außerhalb des Abyss.</p></div>
+          </div>
+          <figure class="well"><img src={img('daily-limits')} alt="Tageslimit für Kinah und Abyss-Punkte" width="525" height="311" loading="lazy" /><figcaption>Tageslimits</figcaption></figure>
+        </div>
+      </section>
     </div>
-
-    <section id="leveling" role="tabpanel" aria-labelledby="tab-leveling" class="panel">
-      <h2>Leveling bis 45</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Quest</th><th>Was tun?</th></tr></thead>
-          <tbody>
-            <tr><td><span class="dot" style="--c:#e8c24a"></span>Gelb</td><td>Hauptquest, verfolgen.</td></tr>
-            <tr><td><span class="dot" style="--c:#5cc26a"></span>Grün</td><td>Nebenquest, alle unterwegs mitnehmen. Am Ende willst du sie ohnehin.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="tips">
-        <div class="note"><strong>Twinks zuerst auf 22.</strong> Spielst du mehrere Charaktere, zieh alle sofort auf Level 22. Erst ab da regeneriert die Energie für Expeditionen und Transzendenz. Dauer: ca. 70–90 Minuten.</div>
-        <div class="note"><strong>Erkundungen nicht looten.</strong> Während der Hauptquest kommen Erkundungs-Expeditionen (Exploration). Die Kiste am Ende liegen lassen, auch für die Hauptquest: Sie kostet Energie, die du später für Eroberungen (Conquest) brauchst.</div>
-      </div>
-      <h3>Aufstiegs-Leiste (Ascension Gauge)</h3>
-      <p>Die rote Leiste muss in jeder Phase der Hauptquest auf 100 % stehen, sonst geht es nicht weiter. Punkte gibt es für Episoden-, Regional- und Aufstiegsquests, Versiegelte Dungeons und Festungen.</p>
-      <h3>Unterwegs einsammeln</h3>
-      <p>Festungen, Versiegelte Dungeons und Federn beim Questen direkt mitnehmen, am Ende holst du sowieso alle nach. Auf der Karte steht erst ein „?“, nah dran wird es zum Symbol.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Was</th><th>Was ist das?</th></tr></thead>
-          <tbody>
-            <tr><td>Festung<span class="en">Stronghold</span></td><td>Kleiner Solo-Dungeon: Dinge einsammeln, am Ende ein Boss.</td></tr>
-            <tr><td>Versiegelter Dungeon<span class="en">Sealed Dungeon</span></td><td>Solo-Instanz mit Rätsel, Mini-Event oder Boss.</td></tr>
-            <tr><td>Feder</td><td>Leuchtet in der Open World, einfach einsammeln.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="level45" role="tabpanel" aria-labelledby="tab-level45" class="panel">
-      <h2>Expeditionen</h2>
-      <p>Dungeons heißen in AION 2 Expeditionen. Erkundungen (Exploration) sind Level-Dungeons und lohnen sich meist nicht, Eroberungen (Conquest) sind das Ziel. Dafür sparst du die Energie.</p>
-      <ul>
-        <li><strong>Energie stapeln:</strong> 4–7 Tage lang, dann läuft sie über (Overcap).</li>
-        <li><strong>Zum EU-Release 2-Sterne-Eroberungen:</strong> Wer den Leveling-Content komplett abgefarmt hat, hat genug Gearscore, um direkt mit 2 Sternen zu starten.</li>
-        <li><strong>Vakron Sky Island (2 Sterne):</strong> der ideale Dungeon, einzigartige Rüstungsteile.</li>
-        <li><strong>Urugugu Canyon (2 Sterne):</strong> gibt Waffen. Die wollen wir lieber craften.</li>
-      </ul>
-      <h2>Events</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Event</th><th>Wann?</th></tr></thead>
-          <tbody>
-            <tr><td>Dimensions-Invasion</td><td>Vermutlich zur halben Stunde (2:30, 3:30, …) <span class="tag warn">{t('common.unconfirmed')}</span></td></tr>
-            <tr><td>Shugofesta</td><td>Zu jeder vollen Stunde. Erst mit Level 45: Auf Max-Level gibt es deutlich mehr Loot, und die Schlüssel gibt es nur täglich.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="muted small">Die Symbole tauchen neben der Minimap auf. Die Zeiten stehen im <a href="/timer">Event-Timer</a>.</p>
-      <h2>Raum-Zeit-Riss <span class="muted small">Spacetime Rift</span></h2>
-      <p>Festungen und Versiegelte Dungeons gibt es auch auf der anderen Fraktionsseite: als Asmodier bei den Elyos, als Elyos bei den Asmodiern. Federn nicht.</p>
-      <ul>
-        <li>Rüber geht es über den Riss: alle 3 Stunden für 10 Minuten offen, auf der Karte als lila Spirale, mit mehreren Eingängen.</li>
-        <li>Mit Level 45 kommen Riss-Nebenquests, die dich ohnehin rüberschicken.</li>
-        <li><strong>PvE-Modus lassen:</strong> Mit PvP an wirst du drüben meist schnell getötet.</li>
-      </ul>
-      <h2>Tägliche Aufträge (Duty)</h2>
-      <ul>
-        <li><strong>5× täglich, erst mit Level 45:</strong> die Aufträge jeden Tag fünfmal erledigen, aber erst auf Max-Level.</li>
-        <li><strong>Belohnung wählen:</strong> Schlüssel und Pet-Kristalle auswählen.</li>
-        <li><strong>Zufallsloot:</strong> Je weiter links ein Item in der Liste steht, desto wahrscheinlicher bekommst du es.</li>
-      </ul>
-      <h2>Draupnir-Statue</h2>
-      <p>Unter Erfolge → Dungeon → Draupnir gibt es eine Aufgabe: die 1-Sterne-Eroberung Draupnir 10× schaffen. Belohnung ist die einzigartige Statue <em>Transcendent Bakarma</em>. Ins Pantheon gestellt gibt sie Freedom, Death und Space je +12.</p>
-      <div class="note"><strong>Keine Energie verschwenden.</strong> Pro Woche kannst du 10× mitlaufen, um anderen zu helfen. Die Kiste am Ende nicht looten, dann bleibt die Energie gespart. Den Wochenzähler (10/10) zeigt das Eintrittsfenster.</div>
-      <p class="muted">Aus Taiwan/Korea: Wer unter 5 % des Schadens macht, darf die Kiste nicht öffnen, der Erfolg zählt trotzdem. Das kostet weder Energie noch Hilfe-Einträge. Einer muss aber den Schaden machen, ideal sind Twinks von Freunden, während die Mains durchrotieren. Ob das im EU-Release noch geht, ist offen.</p>
-    </section>
-
-    <section id="currency" role="tabpanel" aria-labelledby="tab-currency" class="panel">
-      <h2>Währungen</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Währung</th><th>Wofür &amp; Tipp</th></tr></thead>
-          <tbody>
-            <tr><td>Kinah, ungebunden</td><td>Handelbar. Unbedingt von den Twinks auf den Main schieben.</td></tr>
-            <tr><td>Kinah, gebunden</td><td>Main-Gear an die Twinks weitergeben und das gebundene Kinah fürs Crafting nutzen.</td></tr>
-            <tr><td>Qunah</td><td>Premium-Währung. Mit Euro aufladen oder, mit Mitgliedschaft, Kinah in Qunah tauschen.</td></tr>
-            <tr><td>Abyss-Punkte</td><td>Aus dem Abyss, außerdem aus Aufträgen, Supply Requests und dem Season-Pass. Anfangs vor allem für Stigma-Punkte.</td></tr>
-            <tr><td>Centuryroot-Token</td><td>Marken aus der Shugofesta. In Global holen wir darüber ebenfalls Stigma-Punkte.</td></tr>
-            <tr><td>Daeva Pass Shop Coin</td><td>Für den Season-Pass-Shop.</td></tr>
-            <tr><td>Daeva Pass Shop Coin: Returning</td><td>Ebenfalls Season-Pass.</td></tr>
-            <tr><td>Phantasmal Fragment</td><td>Aus dem Albtraum-Dungeon, für den Albtraum-Shop.</td></tr>
-            <tr><td>Subjugation Mark</td><td>Aus Ordeal-Expeditionen, einem der härtesten Inhalte. In Global vermutlich noch nicht dabei.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="note"><strong>Kinah: gebunden zuerst.</strong> Das Währungsfenster zeigt Kinah als Summe aus gebundenem und ungebundenem. Ausgegeben wird immer zuerst das gebundene, danach das ungebundene.</div>
-    </section>
-
-    <section id="abyss" role="tabpanel" aria-labelledby="tab-abyss" class="panel">
-      <h2>Abyss: Zugang</h2>
-      <p>Der Abyss liegt in Reshanta. Das Fenster zeigt auch, wann die nächste Belagerung (Next Siege) ansteht.</p>
-      <ul>
-        <li><strong>Mindest-Gearscore:</strong> Ohne kommst du nicht rein. In Taiwan/Korea waren es Level 45 und Item-Level 1.000, im Global-Release wird der Wert abweichen.</li>
-        <li><strong>Zeitlimit pro Woche:</strong> Die Basis-Nutzungszeit ist begrenzt (z. B. 14 Stunden). Mit Special-Quai- oder Tsenka-Mitgliedschaft verdoppelt sie sich, beim Abschließen gibt es sofort 7 Stunden dazu.</li>
-      </ul>
-      <h2>Abyss: Wochenziel</h2>
-      <p>Im Abyss willst du jede Woche dein Abyss-Punkte-Cap erreichen, über Monster-Farming oder PvP. Das Cap wächst mit den Wochen. Wer später einsteigt, verliert also keine Punkte.</p>
-      <div class="note">Im selben Fenster steht das <strong>tägliche Kinah-Limit</strong> für gebundenes Kinah (Reset um 05:00). Das farmst du in der Open World außerhalb des Abyss.</div>
-    </section>
   </div>
 </Base>
 
 <script>
-  // Reiter; ohne JavaScript stehen alle Abschnitte untereinander.
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
-  const show = (id: string) => {
-    for (const tab of tabs) {
-      const on = tab.getAttribute('aria-controls') === id;
-      tab.setAttribute('aria-selected', String(on));
-      document.getElementById(tab.getAttribute('aria-controls')!)!.hidden = !on;
-    }
-  };
-  for (const tab of tabs)
-    tab.addEventListener('click', () => {
-      const id = tab.getAttribute('aria-controls')!;
-      show(id);
-      history.replaceState(null, '', `#${id}`);
-    });
-  const fromHash = location.hash.slice(1);
-  show(tabs.some((t) => t.getAttribute('aria-controls') === fromHash) ? fromHash : tabs[0].getAttribute('aria-controls')!);
+  // Inhaltsverzeichnis: markiert den Abschnitt, der gerade oben steht.
+  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.hash.slice(1), a]));
+  const seen = new Map<string, boolean>();
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) seen.set(e.target.id, e.isIntersecting);
+    const first = [...links.keys()].find((id) => seen.get(id));
+    if (first) for (const [id, a] of links) a.toggleAttribute('aria-current', id === first);
+  }, { rootMargin: '-80px 0px -55% 0px' });
+  for (const id of links.keys()) io.observe(document.getElementById(id)!);
 </script>
 
 <style>
-  .panel { max-width: 860px; }
-  .panel h2:first-child { margin-top: 0; }
-  .panel ul { padding-left: 1.2em; }
-  .panel li { margin-bottom: 0.4em; }
-  .tips { display: grid; gap: 0; }
-  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; }
+  .sheet { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; align-items: start; margin-top: 24px; }
+  .toc { position: sticky; top: 88px; }
+  .toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+  .toc a { display: block; padding: 7px 0 7px 16px; margin-left: -1px; border-left: 2px solid transparent; color: var(--text-2); text-decoration: none; }
+  .toc a:hover { color: var(--parch-50); }
+  .toc a[aria-current] { color: var(--parch-50); border-left-color: var(--parch-100); font-weight: 600; }
+  @media (max-width: 860px) {
+    .sheet { grid-template-columns: 1fr; gap: 8px; }
+    .toc { position: sticky; top: 64px; z-index: 5; background: var(--frame); margin: 0 -16px; padding: 8px 16px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+    .toc ol { display: flex; gap: 4px; border: 0; }
+    .toc a { border: 0; padding: 6px 12px; border-radius: var(--r-ctl); white-space: nowrap; }
+    .toc a[aria-current] { background: var(--stone-800); }
+  }
+
+  .content { max-width: 820px; }
+  .content section { scroll-margin-top: 130px; padding-bottom: 32px; margin-bottom: 40px; border-bottom: 1px solid var(--line); }
+  .content section:last-child { border-bottom: 0; }
+  .content h2 { font-size: 2rem; margin-bottom: 20px; }
+  .content h3 { margin-top: 32px; }
+  .content ul:not([class]) { padding-left: 1.2em; }
+  .content li { margin-bottom: 0.45em; }
+  .en { color: var(--muted); font-weight: 400; font-size: 0.85em; font-family: var(--font); }
+
+  .symbols { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .symbols li { display: flex; gap: 16px; align-items: center; padding: 8px 0; }
+  .symbols li > div, .currencies li > div { display: grid; line-height: 1.35; }
+  .symbols img { width: 56px; height: 56px; }
+  .pair { display: flex; gap: 6px; flex: none; }
+  .pairs img { width: 48px; height: 48px; }
+
+  .tip { border-left: 2px solid var(--stone-500); padding: 2px 0 2px 18px; margin: 24px 0; }
+  .tip h3 { margin: 0 0 6px; font-size: 1.1rem; }
+  .tip p { margin: 0; color: var(--text-2); }
+  .tip.with-img { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
+  .tip.with-img img { max-width: 260px; border-radius: 6px; }
+  @media (max-width: 600px) { .tip.with-img { grid-template-columns: 1fr; } }
+
+  figure { margin: 0; }
+  figure.well { padding: 14px; display: grid; justify-items: center; gap: 8px; align-content: center; }
+  figure img { border-radius: 4px; }
+  figcaption { color: var(--muted); font-size: 0.85rem; }
+  .figs { display: flex; gap: 16px; flex-wrap: wrap; align-items: start; }
+  .figs figure { flex: 1 1 260px; }
+  .wide { margin: 18px 0; }
+  .banners { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 18px; }
+  .banners img { height: 72px; width: auto; }
+  .banner-fig { margin-bottom: 16px; }
+  .banner-fig img { border-radius: 8px; border: 1px solid var(--line); }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .stack { display: grid; gap: 14px; }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
+
+  .events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-bottom: 8px; }
+  .events article { padding: 16px; display: grid; gap: 10px; align-content: start; }
+  .events p { margin: 0; }
+  .ev-head { display: flex; gap: 12px; align-items: center; }
+  .ev-head > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ev-shot { border-radius: 6px; max-height: 180px; width: auto; }
+
+  .currencies { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 28px; }
+  .currencies li { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .currencies img { width: 48px; height: 48px; flex: none; }
 </style>

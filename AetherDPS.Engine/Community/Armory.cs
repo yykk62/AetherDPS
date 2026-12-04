@@ -76,7 +76,7 @@ public sealed partial class Armory
 {
     private const string SearchUrl = "https://api-search.plaync.com/aion2global/search/v2/character";
     private const string SiteUrl = "https://aion2.plaync.com/api/character";
-    /// <summary>So lange gilt ein geladenes Profil (Speicher und Ordner <c>Profile</c>), damit Gruppe und Profil-Reiter
+    /// <summary>So lange gilt ein geladenes Profil (Speicher und Ordner <c>Profile</c>), damit Radar, Gruppe und Profil-Reiter
     /// nicht bei jedem Wiedersehen neu fragen. Der eigene Verlauf und „Aktualisieren“ holen frisch (<c>fresh</c>).</summary>
     public static readonly TimeSpan CacheTime = TimeSpan.FromHours(6);
 

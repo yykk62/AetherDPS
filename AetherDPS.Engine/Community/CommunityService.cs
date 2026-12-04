@@ -19,7 +19,7 @@ public sealed record CommunityStatus(IReadOnlyList<Announcement> Messages, strin
 /// <item>Fehlerberichte, nur wenn du auf „Senden“ klickst (Namen werden vorher entfernt).</item>
 /// <item>Lesen von status.json auf GitHub (Nachrichten an alle, Discord-Link) – sendet nichts.</item>
 /// </list>
-/// Der Server dazu liegt offen in <c>server/</c>.
+/// Der Server dazu ist abgeschaltet (Projektende), die Aufrufe laufen still ins Leere.
 /// </summary>
 public sealed class CommunityService
 {
@@ -45,6 +45,9 @@ public sealed class CommunityService
     }
 
     public CommunityStatus? Status { get; private set; }
+
+    /// <summary>Adresse des AetherDPS-Servers (aus status.json änderbar, für Tests über AETHERDPS_API).</summary>
+    public string Api => api;
 
     /// <summary>Das, was beim Zähler gesendet würde – zum Anzeigen vor der Zustimmung.</summary>
     public string PingExample() => JsonSerializer.Serialize(PingBody(isNew: settings.LastPingDay is null));

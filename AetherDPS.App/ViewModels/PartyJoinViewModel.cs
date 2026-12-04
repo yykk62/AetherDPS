@@ -10,10 +10,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AetherDPS.App.ViewModels;
 
-/// <summary>Karte eines neuen Gruppenmitglieds: erst die Werte aus dem Gruppen-Paket, dann das Profil von NCSOFT.</summary>
+/// <summary>Ein Ausrüstungsteil in der aufgeklappten Karte.</summary>
+public sealed record PartyGearRow(string Slot, string Name, IBrush Brush, string Plus);
+
+/// <summary>Karte eines Gruppenmitglieds: erst die Werte aus dem Gruppen-Paket, dann das Profil von NCSOFT.</summary>
 public sealed partial class PartyJoinCard : ObservableObject
 {
-    public PartyJoinCard(PartyMember member)
+    public PartyJoinCard(PartyMember member, bool isNew)
     {
         Name = member.Name;
         RawServer = member.ServerName;
@@ -21,10 +24,13 @@ public sealed partial class PartyJoinCard : ObservableObject
             .Where(s => s.Length > 0));
         CombatPower = member.CombatPower > 0 ? member.CombatPower.ToString("N0", Loc.Culture) : "–";
         Status = Loc.T("armory.loading", member.Name);
+        IsNew = isNew;
+        JoinedAt = DateTime.Now;
     }
 
     public string Name { get; }
     public string RawServer { get; }
+    public DateTime JoinedAt { get; }
     [ObservableProperty] private string subtitle;
     [ObservableProperty] private string combatPower;
     [ObservableProperty] private string itemLevel = "–";
@@ -34,6 +40,18 @@ public sealed partial class PartyJoinCard : ObservableObject
     [ObservableProperty] private IBrush weaponBrush = GradeColors.For("");
     [ObservableProperty] private string status;
     [ObservableProperty] private Bitmap? portrait;
+    /// <summary>Gerade beigetreten (Marke „neu“ für ein paar Minuten).</summary>
+    [ObservableProperty] private bool isNew;
+    /// <summary>Aufgeklappt: Ausrüstung und Werte in der Karte.</summary>
+    [ObservableProperty] private bool isExpanded;
+
+    public ObservableCollection<PartyGearRow> Gear { get; } = [];
+
+    /// <summary>Kampfkraft aus dem Gruppen-Paket nachziehen (ändert sich z. B. nach einem Ausrüstungswechsel).</summary>
+    public void Update(PartyMember member)
+    {
+        if (member.CombatPower > 0 && Status.Length > 0) CombatPower = member.CombatPower.ToString("N0", Loc.Culture);
+    }
 
     public void Apply(ArmoryProfile? p)
     {
@@ -53,6 +71,14 @@ public sealed partial class PartyJoinCard : ObservableObject
             Weapon = (w.Enchant > 0 ? $"+{w.Enchant} " : "") + w.Name;
             WeaponBrush = GradeColors.For(w.Grade);
         }
+        // Waffe und Rüstung zuerst, dann Schmuck (wie im Reiter Profil)
+        Gear.Clear();
+        foreach (var i in p.Equipment.OrderBy(i => Armory.IsArmorSlot(i.Slot) ? 0 : 1).ThenBy(i => i.SlotPos))
+        {
+            var slot = Loc.T("armory.slot." + i.Slot) is var s && !s.StartsWith("armory.", StringComparison.Ordinal) ? s : i.Slot;
+            var plus = i.Enchant > 0 || i.Exceed > 0 ? $"+{i.Enchant}{(i.Exceed > 0 ? $" (+{i.Exceed})" : "")}" : "";
+            Gear.Add(new PartyGearRow(slot, i.Name, GradeColors.For(i.Grade), plus));
+        }
         _ = RemoteImages.GetAsync(p.Portrait).ContinueWith(t =>
         {
             if (t.Result is { } bitmap) Dispatcher.UIThread.Post(() => Portrait = bitmap);
@@ -61,26 +87,30 @@ public sealed partial class PartyJoinCard : ObservableObject
 }
 
 /// <summary>
-/// Tritt jemand der Gruppe bei, erscheint seine Karte am Bildschirmrand (Profil von NCSOFT).
-/// Abschaltbar im Reiter „Gruppe“. Der eigene Charakter wird nie eingeblendet.
+/// Gruppe am Bildschirmrand: immer alle aktuellen Mitglieder (ohne dich), live abgeglichen – wer geht, verschwindet,
+/// wer neu ist, bekommt kurz die Marke „neu“. Beitritte blenden das Fenster ein (abschaltbar im Reiter „Gruppe“).
+/// Klick auf eine Karte klappt Ausrüstung und Werte auf; „Ganzes Profil“ öffnet den Reiter Profil.
 /// </summary>
 public sealed partial class PartyJoinViewModel : ObservableObject
 {
-    private const int MaxCards = 5;
+    private static readonly TimeSpan NewFor = TimeSpan.FromMinutes(3);
     private readonly PartyRoster roster;
     private readonly Armory armory;
     private readonly MeterSettings settings;
-    private readonly HashSet<string> known = new(StringComparer.Ordinal);
+    private readonly DispatcherTimer fade = new() { Interval = TimeSpan.FromSeconds(15) };
 
     public ObservableCollection<PartyJoinCard> Cards { get; } = [];
 
-    /// <summary>Neue Karten sind da – Fenster zeigen.</summary>
+    /// <summary>Überschrift mit Zahl der Mitglieder (ohne dich).</summary>
+    [ObservableProperty] private string title = "";
+
+    /// <summary>Jemand ist neu dazugekommen – Fenster zeigen.</summary>
     public event EventHandler? CardsAdded;
 
-    /// <summary>Karte angeklickt – Profil im Hub öffnen.</summary>
+    /// <summary>„Ganzes Profil“ – Profil im Hub öffnen.</summary>
     public event Action<string, string?>? ProfileRequested;
 
-    /// <summary>Alle Karten weg – Fenster verstecken.</summary>
+    /// <summary>Fenster schließen (✕ oder Gruppe verlassen).</summary>
     public event EventHandler? Closed;
 
     public PartyJoinViewModel(PartyRoster roster, Armory armory, MeterSettings settings)
@@ -88,30 +118,58 @@ public sealed partial class PartyJoinViewModel : ObservableObject
         this.roster = roster;
         this.armory = armory;
         this.settings = settings;
+        fade.Tick += (_, _) =>
+        {
+            foreach (var c in Cards.Where(c => c.IsNew && DateTime.Now - c.JoinedAt > NewFor)) c.IsNew = false;
+        };
     }
 
-    public void Start() => roster.Updated += (_, _) => Dispatcher.UIThread.Post(OnRosterUpdated);
+    public void Start()
+    {
+        roster.Updated += (_, _) => Dispatcher.UIThread.Post(OnRosterUpdated);
+        fade.Start();
+    }
 
     internal void OnRosterUpdated()
     {
-        var members = roster.Members;
+        var members = roster.Members.Where(m => !IsSelf(m.Name)).ToList();
         if (members.Count == 0)
         {
-            known.Clear();   // Gruppe verlassen – beim nächsten Beitritt wieder alle zeigen
+            // Gruppe verlassen (nur noch du): Karten weg, Fenster zu
+            if (Cards.Count > 0)
+            {
+                Cards.Clear();
+                Closed?.Invoke(this, EventArgs.Empty);
+            }
+            Title = "";
             return;
         }
         var current = members.Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
-        known.IntersectWith(current);   // wer gegangen ist, darf beim Wiederkommen erneut erscheinen
-        var fresh = members.Where(m => known.Add(m.Name) && !IsSelf(m.Name)).ToList();
-        if (fresh.Count == 0 || !settings.PartyJoinPopup) return;
+        foreach (var gone in Cards.Where(c => !current.Contains(c.Name)).ToList()) Cards.Remove(gone);
 
-        foreach (var member in fresh.Take(MaxCards))
+        // Erster Blick auf die Gruppe: alle zeigen, aber nicht als „neu“ markieren (die waren schon da)
+        bool first = Cards.Count == 0;
+        bool added = false;
+        for (int i = 0; i < members.Count; i++)
         {
-            Cards.Insert(0, new PartyJoinCard(member));
-            while (Cards.Count > MaxCards) Cards.RemoveAt(Cards.Count - 1);
-            _ = LoadAsync(Cards[0], member);
+            var member = members[i];
+            var card = Cards.FirstOrDefault(c => c.Name == member.Name);
+            if (card is null)
+            {
+                card = new PartyJoinCard(member, isNew: !first);
+                Cards.Insert(Math.Min(i, Cards.Count), card);
+                _ = LoadAsync(card, member);
+                added = true;
+            }
+            else
+            {
+                card.Update(member);
+                int at = Cards.IndexOf(card);
+                if (at != i && i < Cards.Count) Cards.Move(at, i);
+            }
         }
-        CardsAdded?.Invoke(this, EventArgs.Empty);
+        Title = Loc.T("party.popup_title", Cards.Count);
+        if (added && settings.PartyJoinPopup) CardsAdded?.Invoke(this, EventArgs.Empty);
     }
 
     private bool IsSelf(string name) => string.Equals(name, settings.CharacterName, StringComparison.Ordinal);
@@ -127,6 +185,10 @@ public sealed partial class PartyJoinViewModel : ObservableObject
         Dispatcher.UIThread.Post(() => card.Apply(profile));
     }
 
+    /// <summary>Karte auf- oder zuklappen (Ausrüstung und Werte).</summary>
+    [RelayCommand]
+    private void Toggle(PartyJoinCard card) => card.IsExpanded = !card.IsExpanded;
+
     [RelayCommand]
     private void Open(PartyJoinCard card)
     {
@@ -134,10 +196,11 @@ public sealed partial class PartyJoinViewModel : ObservableObject
         Close();
     }
 
+    /// <summary>Fenster schließen; die Karten bleiben und werden weiter abgeglichen.</summary>
     [RelayCommand]
     public void Close()
     {
-        Cards.Clear();
+        foreach (var c in Cards) c.IsExpanded = false;
         Closed?.Invoke(this, EventArgs.Empty);
     }
 }

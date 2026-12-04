@@ -71,8 +71,9 @@ public sealed partial class SelfProgress : ObservableObject
         HasData = latest is not null;
         if (latest is null) return;
 
-        // Kurve und Veränderung über denselben Zeitraum: die letzten 30 Tage
-        var points = history.Points(latest.Name, server!.Value).Where(p => p.At >= latest.At.AddDays(-30)).ToList();
+        // Kurve und Veränderung über denselben Zeitraum: die letzten 30 Tage, je Tag der Höchststand (kurze Ausreißer
+        // nach unten, etwa beim Umziehen oder ein Fehler bei NCSOFT, zählen so nicht als Verlust und späterer Gewinn)
+        var points = history.Days(latest.Name, server!.Value).Where(p => p.At >= latest.At.AddDays(-30)).ToList();
         Name = latest.Name;
         Subtitle = string.Join(" · ", new[] { latest.ClassName, latest.Server }.Where(s => !string.IsNullOrEmpty(s)));
         CombatPower = latest.CombatPower.ToString("N0", Loc.Culture);

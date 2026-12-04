@@ -4,17 +4,41 @@
              xmlns:l="using:AetherDPS.App.Services"
              x:Class="AetherDPS.App.Views.TimerPill"
              x:DataType="vm:TimerRow"
-             Width="150" Height="46">
-  <!-- Eine Pill: alle gleich groß, Name oben klein, Restzeit groß -->
-  <Border Name="Root" Background="{DynamicResource Surface.WellDeep}" CornerRadius="23" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="1"
-          Padding="16,4,16,5" ToolTip.Tip="{Binding At}">
-    <StackPanel VerticalAlignment="Center">
+             Width="150" Height="60">
+  <!-- Eine Pill: alle gleich groß. Name oben klein, Restzeit groß, darunter wann es so weit ist
+       („öffnet um 02:00“, „offen bis 02:45“), damit klar ist, was der Countdown zählt. Kurz vorher gelb, offen grün. -->
+  <Border Name="Root" Background="{DynamicResource Surface.WellDeep}" CornerRadius="16" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="1"
+          Padding="14,5,12,6" Classes.open="{Binding IsOpen}">
+    <StackPanel VerticalAlignment="Center" Spacing="0">
       <StackPanel Orientation="Horizontal" Spacing="4">
-        <Image Classes="ic" RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Icon, Converter={x:Static l:Icons.ByName}}" Width="11" Height="11" />
-        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text.Muted}" FontSize="10.5" FontWeight="SemiBold" MaxWidth="100" TextTrimming="CharacterEllipsis" />
+        <Image Classes="ic" RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Icon, Converter={x:Static l:Icons.ByName}}" Width="13" Height="13" />
+        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text.Secondary}" FontSize="11" FontWeight="SemiBold" MaxWidth="104" TextTrimming="CharacterEllipsis" />
       </StackPanel>
-      <TextBlock Text="{Binding Remaining}" FontSize="15" FontWeight="Bold" Margin="0,-1,0,0"
-                 Foreground="{Binding IsSoon, Converter={x:Static l:BoolBrush.DueGreenElseText}}" />
+      <TextBlock Classes="left" Classes.soon="{Binding IsSoon}" Classes.open="{Binding IsOpen}" Classes.due="{Binding IsDue}" Text="{Binding Remaining}"
+                 FontSize="15" FontWeight="Bold" Margin="0,-1,0,0" TextTrimming="CharacterEllipsis" />
+      <TextBlock Classes="when" Classes.open="{Binding IsOpen}" Text="{Binding When}" FontSize="10.5" Margin="0,-1,0,0" TextTrimming="CharacterEllipsis"
+                 IsVisible="{Binding When, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
   </Border>
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.left">
+      <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+    </Style>
+    <Style Selector="TextBlock.left.soon">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Warn}" />
+    </Style>
+    <Style Selector="TextBlock.left.open, TextBlock.left.due">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Good}" />
+    </Style>
+    <Style Selector="TextBlock.when">
+      <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+    </Style>
+    <Style Selector="TextBlock.when.open">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Good}" />
+    </Style>
+    <Style Selector="Border#Root.open">
+      <Setter Property="BorderBrush" Value="{DynamicResource Signal.Good}" />
+    </Style>
+  </UserControl.Styles>
 </UserControl>

@@ -41,6 +41,9 @@ public sealed class UpdateService
     /// <summary>Lokaler Vorschau-Feed (Pfad zu latest.json) – nur in Vorschau-Builds gesetzt, sonst null.</summary>
     public string? PreviewFeed { get; }
 
+    /// <summary>Die früheren Vorschau-Funktionen (PvP, Radar, Replays, Währungen, offene Termine) sind seit dem Projektende in jedem Build an.</summary>
+    public bool PreviewFeatures => true;
+
     public event EventHandler? Changed;
 
     public UpdateService(string dataDir, Version current, HttpMessageHandler? handler = null, string? apiUrl = null, string? previewFeed = null)

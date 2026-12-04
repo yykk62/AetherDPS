@@ -373,5 +373,16 @@ discord-bot/dist/
 assets/brand/sheets/*.png
 assets/brand/art/raw-*
 
-# Interne Notizen (Wettbewerb, Ideen, Monetarisierung) – bleiben lokal
+# Interne Notizen (Notizen) – bleiben lokal
 docs/intern/
+
+# Coding agents et skills 
+.codex
+AGENTS.md
+PROJECT_MEMORY.md
+
+# Temporary files created
+combat-history.db
+combat-history.db-shm
+combat-history.db-wal
+appsettings.user.json

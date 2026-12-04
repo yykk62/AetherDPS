@@ -112,9 +112,10 @@ static class Research
             if (op == InstanceTimer.Op && InstanceTimer.Parse(data) is { } t)
                 events.Add((now, $"Zeitlimit Karte {t.Map} Art {t.Kind}: {(t.End - t.Start).TotalMinutes:0.#} Min. bis {t.End:HH:mm:ss}"));
         };
+        host.Get<Currencies>().Clock = () => Local(now);
         var recap = host.Get<DeathRecap>();
         recap.Clock = () => Local(now);
-        recap.Died += r => events.Add((now, $"Todes-Rückblick: {r.TotalDamage:N0} Schaden, " +
+        recap.Died += r => events.Add((now, $"Todes-Rückblick: {(r.KilledBy is { } by ? $"getötet von {by}{(r.KilledByPlayer ? " (Spieler)" : "")} mit {r.KilledBySkill}, " : "")}{r.TotalDamage:N0} Schaden, " +
             string.Join("; ", r.Hits.Take(3).Select(h => $"{h.Source} / {h.Skill} {h.Damage:N0} ({h.Count}×)"))));
         var buffs = host.Get<BuffWatcher>();
         host.Sessions.BuffRecorded += b =>
@@ -146,6 +147,17 @@ static class Research
         Line("\n== Erkannt ==");
         foreach (var (ms, text) in events) Line($"{Local(ms):HH:mm:ss} [{SegmentOf(ms)}] {text}");
         Line($"Schaden auf dich (Treffer): {recap.IncomingHits}");
+        foreach (var c in host.Get<Currencies>().All)
+            Line($"Währung {c.Id} ({Currencies.Name(c.Id) ?? "?"}): {c.Start:N0} → {c.Current:N0} ({c.Gained:+#,0;-#,0;0}), erst {Local(new DateTimeOffset(c.FirstSeen).ToUnixTimeMilliseconds()):HH:mm:ss}");
+        foreach (var a in host.Get<Currencies>().ByActivity())
+            Line($"Ertrag {a.Kind}: {a.Visits} Besuche, {a.Time.TotalMinutes:0} Min., " +
+                string.Join(", ", a.Gained.Where(g => g.Value != 0).Select(g => $"{Currencies.Name(g.Key) ?? g.Key.ToString()} {g.Value:+#,0;-#,0}")));
+        if (host.Get<Commissions>().Current is { } cl)
+            Line($"Aufträge: heute {cl.CompletedToday}/{Commissions.PerDay}, angenommen {cl.Accepted}, Liste {cl.Entries.Count}: " +
+                string.Join(" ", cl.Entries.Select(e => $"{e.Id}:{e.Status}")));
+        var pvp = host.Get<PvpLog>();
+        Line($"PvP: {pvp.Opponents.Count} Gegner, ohne Namen getötet {pvp.UnnamedKills}; " +
+            string.Join(", ", pvp.Opponents.Select(o => $"{o.Name} [{o.ServerId}] {o.KilledByYou}:{o.KilledYou}")));
         Line($"Feldbosse: Daten {fieldBosses.HasData}, " + string.Join(", ", fieldBosses.Views().GroupBy(v => v.Status).Select(g => $"{g.Key} {g.Count()}")));
         var snap = runTracker.Snapshot();
         foreach (var b in snap.Bosses)

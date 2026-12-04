@@ -54,11 +54,21 @@ public sealed class StaggerTracker
     private DateTime lastAnnounced = DateTime.MinValue;
     private (int Boss, DateTime At) lastEnded;
     private readonly HashSet<int> timed = [];   // Bosse mit Zeitlimit-Phasen (Zustand 3/0/1 gesehen)
+    private DateTime lastPacket = DateTime.MinValue;
+
+    /// <summary>
+    /// So lange gar kein Paket mehr = Verbindung weg (20.10.: Internet mitten im Bosskampf weg, die Leiste blieb
+    /// stehen, weil das Ende der Phase nie ankam). Im Kampf kommen mehrmals pro Sekunde Pakete.
+    /// </summary>
+    public static readonly TimeSpan Silence = TimeSpan.FromSeconds(20);
+
+    /// <summary>Phase mit Zeitlimit, deren Ende so lange überfällig ist und deren Leiste sich so lange nicht mehr bewegt hat, gilt als verloren.</summary>
+    public static readonly TimeSpan Overdue = TimeSpan.FromSeconds(15);
 
     private sealed class Running(int boss, int max, DateTime start)
     {
         public int Boss = boss, Max = max, Current = max;
-        public DateTime Start = start;
+        public DateTime Start = start, Updated = start;
         public bool Broken;
         public readonly Dictionary<int, Dictionary<int, (int Points, int Count)>> Shares = [];
     }
@@ -71,6 +81,7 @@ public sealed class StaggerTracker
         dispatch.Observer = (opcode, data) =>
         {
             previous?.Invoke(opcode, data);
+            lastPacket = Clock();
             if (opcode == OpStagger) OnPacket(data);
         };
         // Boss tot ohne Bruch der Leiste: Phase still verwerfen
@@ -168,6 +179,7 @@ public sealed class StaggerTracker
                 if (phase is null || phase.Boss != boss) phase = new Running(boss, max, now);
                 if (current < phase.Current) drops.Add((now, boss, phase.Current - current));
                 phase.Current = current;
+                phase.Updated = now;
             }
             else if (phase?.Boss == boss && phase.Current < phase.Max)
             {
@@ -181,7 +193,22 @@ public sealed class StaggerTracker
     }
 
     /// <summary>Regelmäßig aufrufen: ordnet Leisten-Abnahmen den Treffern im selben Moment zu.</summary>
-    public void Tick() { lock (gate) Resolve(Clock(), force: false); }
+    public void Tick()
+    {
+        var now = Clock();
+        lock (gate)
+        {
+            Resolve(now, force: false);
+            if (phase is not { } p) return;
+            bool silent = lastPacket != DateTime.MinValue && now - lastPacket > Silence;
+            bool overdue = timed.Contains(p.Boss) && now - p.Start > durations.GetValueOrDefault(p.Boss, DefaultDuration) + Overdue
+                && now - p.Updated > Overdue;
+            if (!silent && !overdue) return;
+            // Ende nie angekommen: still verwerfen (kein Ergebnis, das wäre geraten)
+            phase = null;
+            drops.Clear();
+        }
+    }
 
     private void Resolve(DateTime now, bool force)
     {

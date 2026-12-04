@@ -5,23 +5,27 @@
              x:Class="AetherDPS.App.Views.PartyView"
              x:DataType="vm:PartyViewModel">
 
-  <!-- Daevas › Gruppe: aktuelle Mitglieder als Tabelle auf dem Rahmen, Kampfkraft als schmale
-       Spur in Klassenfarbe; Klick öffnet das Profil. Darunter der Schalter fürs Einblenden. -->
+  <!-- Daevas › Gruppe: eine Gruppe mit den aktuellen Mitgliedern als Tabelle, Kampfkraft als schmale
+       Spur in Klassenfarbe; Klick öffnet das Profil. Unten in derselben Gruppe der Schalter fürs Einblenden. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="14" Margin="32,10,32,28" MaxWidth="980" HorizontalAlignment="Left">
-      <StackPanel IsVisible="{Binding !HasParty}" Spacing="8" MaxWidth="560" HorizontalAlignment="Left" Margin="0,16,0,0">
+    <Border Classes="panel" Margin="24,12,24,28" MaxWidth="980" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <StackPanel Spacing="14">
+      <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,0">
+        <Image Source="{l:Icon group, Size=20}" />
+        <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T party.title}" />
+      </Grid>
+      <StackPanel IsVisible="{Binding !HasParty}" Spacing="8" MaxWidth="560" HorizontalAlignment="Left">
         <TextBlock Classes="display" Text="{l:T party.empty_title}" />
         <TextBlock Classes="lead" Text="{l:T party.empty}" TextWrapping="Wrap" />
       </StackPanel>
 
       <StackPanel Spacing="2" IsVisible="{Binding HasParty}">
         <Grid ColumnDefinitions="*,150,70,120" Margin="12,0,12,6">
-          <TextBlock Classes="section" Text="{l:T party.title}" />
           <TextBlock Grid.Column="1" Classes="small muted" Text="{l:T party.col.server}" VerticalAlignment="Bottom" />
           <TextBlock Grid.Column="2" Classes="small muted num" Text="{l:T party.col.level}" VerticalAlignment="Bottom" />
           <TextBlock Grid.Column="3" Classes="small muted num" Text="{l:T party.col.power}" VerticalAlignment="Bottom" />
         </Grid>
-        <Border Classes="framerule" />
+        <Border Classes="rule" />
         <ItemsControl ItemsSource="{Binding Members}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PartyRow">
@@ -47,7 +51,7 @@
         <TextBlock Classes="small muted" Text="{Binding Updated}" Margin="12,6,0,0" />
       </StackPanel>
 
-      <Border Classes="framerule" Margin="0,8,0,0" />
+      <Border Classes="rule" Margin="0,4,0,0" />
       <CheckBox IsChecked="{Binding JoinPopup}">
         <StackPanel Spacing="2">
           <TextBlock Text="{l:T party.popup}" />
@@ -56,5 +60,6 @@
       </CheckBox>
       <TextBlock Classes="small muted" Text="{l:T party.note}" TextWrapping="Wrap" />
     </StackPanel>
+    </Border>
   </ScrollViewer>
 </UserControl>

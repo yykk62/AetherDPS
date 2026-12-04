@@ -4,8 +4,11 @@ import PageHead from '../components/PageHead.astro';
 import { t } from '../i18n';
 ---
 <Base title={t('notfound.title')}>
-  <div class="wrap">
-    <PageHead eyebrow="404" title={t('notfound.title')} lead={t('notfound.text')} />
-    <a class="btn" href="/">{t('notfound.back')}</a>
-  </div>
+  <PageHead title={t('notfound.title')} lead={t('notfound.text')}>
+    <p class="actions"><a class="btn" href="/">{t('notfound.back')}</a> <a class="btn quiet" href="/timer">{t('nav.timer')}</a></p>
+  </PageHead>
 </Base>
+
+<style>
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+</style>

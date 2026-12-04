@@ -266,6 +266,8 @@ public sealed class ReadmeMedia : IDisposable
         {
             int ms = 24 + rng.Next(9) + (s is > 300 and < 312 ? 140 + rng.Next(80) : 0) + (s is > 120 and < 124 ? 70 : 0);
             monitor.Add(new PingSample(now.AddSeconds(-s), ms));
+            // Router und Internet ruhig, nur bei der ersten Spitze setzt das WLAN aus
+            monitor.AddProbe(new ProbeSample(now.AddSeconds(-s), s is > 300 and < 306 ? null : 2 + rng.Next(2), 17 + rng.Next(4)));
         }
         foreach (var (tab, name, height) in new[]
                  {

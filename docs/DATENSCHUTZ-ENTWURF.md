@@ -2,7 +2,7 @@
 
 > Entwurf für die Webseite. Keine Rechtsberatung, vor dem Veröffentlichen prüfen lassen oder mit einem Generator abgleichen.
 > Platzhalter in [eckigen Klammern] ausfüllen. Hält sich an das, was die App wirklich tut
-> (`AetherDPS.Engine/Community/CommunityService.cs`, Server in `server/`). Ändert sich dort etwas, hier nachziehen.
+> (`AetherDPS.Engine/Community/CommunityService.cs`). Ändert sich dort etwas, hier nachziehen.
 
 ## 1. Verantwortlicher
 
@@ -80,7 +80,7 @@ Der aktuelle Stand für die Webseite steht in `web/src/pages/datenschutz.md`.]
 
 ### Mein Charakter
 Auf der Seite „Mein Charakter“ wählst du einmal Charaktername und EU-Server. Beides speichert dein Browser im
-localStorage (kein Cookie); löschen kannst du es mit „Trennen“ oder über die Browser-Einstellungen. Bei jedem Besuch
+localStorage (kein Cookie), dazu die höchste Itemstufe und Kampfkraft des Tages (gegen kurze Fehlwerte von NCSOFT); löschen kannst du es mit „Trennen“ oder über die Browser-Einstellungen. Bei jedem Besuch
 der Seite fragt dein Browser damit unseren Server (Cloudflare Worker, siehe 3e) ab, und der fragt bei NCSOFT
 (api-search.plaync.com, aion2.plaync.com) dieselben öffentlichen Profildaten ab wie die App (Stufe, Ausrüstung, Werte,
 Daevanion, Titel, Skills). Übertragen werden nur Name und Server. Das Ergebnis hält der Server höchstens eine Stunde im

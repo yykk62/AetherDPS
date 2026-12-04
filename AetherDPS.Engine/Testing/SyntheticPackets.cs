@@ -186,6 +186,56 @@ public static class SyntheticPackets
         return Frame(body);
     }
 
+    /// <summary>Bewegung (1A/1B/1C 37): Einheit, 2 Byte, x, y, z, Blickrichtung.</summary>
+    public static byte[] Move(ushort opcode, int entityId, float x, float y, float z = 13000)
+    {
+        var body = new List<byte>();
+        AddU16(body, opcode);
+        AddVarInt(body, (uint)entityId);
+        body.AddRange(opcode == 0x371A ? [0x00, 0x00] : [0x05, 0x03]);
+        body.AddRange(BitConverter.GetBytes(x));
+        body.AddRange(BitConverter.GetBytes(y));
+        body.AddRange(BitConverter.GetBytes(z));
+        body.AddRange([0x12, 0x34]);
+        return Frame(body);
+    }
+
+    /// <summary>Skill benutzt (02 38): Einheit, 00, Skill-Code, Rest.</summary>
+    public static byte[] SkillUse(int entityId, int skillCode)
+    {
+        var body = new List<byte>();
+        AddU16(body, 0x3802);
+        AddVarInt(body, (uint)entityId);
+        body.Add(0);
+        AddU32(body, (uint)skillCode);
+        body.AddRange(new byte[12]);
+        return Frame(body);
+    }
+
+    /// <summary>
+    /// Ein anderer Spieler erscheint (45 36): Einheit, 4 Byte, Flag, Name, dann Server-Nummer und Position wie im
+    /// Spiel 8 Byte nach dem Namen, danach <paramref name="look"/> als Aussehen.
+    /// </summary>
+    public static byte[] PlayerSpawn(int entityId, string name, int serverId, float x, float y, byte[] look, float z = 13000)
+    {
+        var body = new List<byte>();
+        AddU16(body, 0x3645);
+        AddVarInt(body, (uint)entityId);
+        body.AddRange([0x20, 0xA4, 0x01, 0x07]);
+        body.Add(0x01);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(name);
+        AddVarInt(body, (uint)bytes.Length);
+        body.AddRange(bytes);
+        body.AddRange([0x19, 0xEE, 0xEE, 0xEE]);
+        AddU16(body, (ushort)serverId);
+        body.AddRange([0xEE, 0xEE]);
+        body.AddRange(BitConverter.GetBytes(x));
+        body.AddRange(BitConverter.GetBytes(y));
+        body.AddRange(BitConverter.GetBytes(z));
+        body.AddRange(look);
+        return Frame(body);
+    }
+
     /// <summary>LZ4-Container (Opcode FF FF) mit mehreren inneren Paketen.</summary>
     public static byte[] Compressed(params byte[][] inner)
     {
@@ -233,5 +283,26 @@ public static class SyntheticPackets
             v >>= 7;
         }
         b.Add((byte)v);
+    }
+
+    /// <summary>Liste im echten Aufbau (Belohnungen wie am 18.10.2026 gesehen).</summary>
+    public static byte[] CommissionList(int completed, params (int Id, int Order, int Status)[] entries)
+    {
+        var body = new List<byte> { 0x1C, 0x8D };
+        body.AddRange(BitConverter.GetBytes(2));
+        body.AddRange(BitConverter.GetBytes(completed));
+        body.AddRange(BitConverter.GetBytes(44_560));
+        body.Add(0);
+        for (int i = 0; i < entries.Length; i++)
+        {
+            if (i > 0) body.AddRange(BitConverter.GetBytes(0xB4 + i));
+            body.AddRange(BitConverter.GetBytes(entries[i].Id));
+            body.AddRange([(byte)entries[i].Order, (byte)(entries[i].Order > 0 ? 1 : 0), 0, 0, 0, 0, 0, 0, (byte)entries[i].Status, 2]);
+            // 200× 531900005 zu 100 %, 38 000 Kinah (gebunden) zu 25 %
+            body.AddRange([.. BitConverter.GetBytes(531_900_005), 0xC8, 0x01, 0, .. BitConverter.GetBytes(100_000_000), 0, 0, 0, 0]);
+            body.AddRange([.. BitConverter.GetBytes(930_100_001), 0xF0, 0xA8, 0x02, 0, .. BitConverter.GetBytes(25_000_000), 0, 0, 0, 0]);
+        }
+        int len = body.Count + 2;
+        return [(byte)(len & 0x7F | 0x80), (byte)(len >> 7), .. body];
     }
 }

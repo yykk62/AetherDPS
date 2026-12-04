@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AetherDPS.App.ViewModels"
+             xmlns:l="using:AetherDPS.App.Services"
+             x:Class="AetherDPS.App.Views.PvpView"
+             x:DataType="vm:PvpViewModel">
+
+  <!-- Kämpfe → PvP: links die Gegner (zuletzt getroffen zuerst) mit Bilanz „du : er“, rechts der Gegner mit
+       Leiste (gold = deine Kills, rot = seine) und jedem Tod zwischen euch. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.died">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="TextBlock.won">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Good}" />
+    </Style>
+    <Style Selector="TextBlock.big">
+      <Setter Property="FontSize" Value="30" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <StackPanel IsVisible="{Binding IsEmpty}" Spacing="8" MaxWidth="600" HorizontalAlignment="Left" Margin="32,28,32,0">
+      <TextBlock Classes="display" Text="{l:T pvp.empty_title}" />
+      <TextBlock Classes="lead" Text="{l:T pvp.empty_text}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="290,*" IsVisible="{Binding !IsEmpty}">
+      <!-- ── Gegner ───────────────────────────────────────────── -->
+      <Border BorderBrush="{DynamicResource Line.Frame}" BorderThickness="0,1,1,0">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="12,12,12,16" Spacing="8">
+            <TextBlock Classes="small muted" Text="{Binding Summary}" TextWrapping="Wrap" Margin="10,0,0,4" />
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PvpOpponentRow">
+                  <Button Classes="runrow" Classes.current="{Binding IsSelected}"
+                          Command="{Binding $parent[UserControl].((vm:PvpViewModel)DataContext).SelectCommand}" CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="22,*,Auto">
+                      <Image Source="{Binding ClassIcon}" Width="18" Height="18" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" Spacing="2" Margin="6,0,8,0">
+                        <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="small muted" Text="{Binding Meta}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="2" Classes="num" Classes.died="{Binding Ahead}" Text="{Binding Score}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="small muted" Text="{l:T pvp.local_note}" TextWrapping="Wrap" Margin="10,6,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- ── Gegner im Detail ─────────────────────────────────── -->
+      <Border Grid.Column="1" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="0,1,0,0">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="20,20,24,28" Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
+            <!-- Gruppe „Bilanz“ -->
+            <Border Classes="panel" Padding="24,18,24,20">
+            <StackPanel Spacing="18">
+            <StackPanel Spacing="4">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Image Source="{Binding SelectedIcon}" Width="28" Height="28" VerticalAlignment="Center" />
+                <TextBlock Classes="display" Text="{Binding SelectedName}" Foreground="{Binding SelectedBrush}" />
+              </StackPanel>
+              <TextBlock Classes="secondary" Text="{Binding SelectedMeta}" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,*">
+                <StackPanel Spacing="0">
+                  <TextBlock Classes="big num won" Text="{Binding KilledByYou}" TextAlignment="Left" />
+                  <TextBlock Classes="small muted" Text="{l:T pvp.label_yours}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="0" HorizontalAlignment="Right">
+                  <TextBlock Classes="big num died" Text="{Binding KilledYou}" HorizontalAlignment="Right" TextAlignment="Right" />
+                  <TextBlock Classes="small muted" Text="{l:T pvp.label_his}" HorizontalAlignment="Right" />
+                </StackPanel>
+              </Grid>
+              <ProgressBar Classes="trace" Minimum="0" Maximum="1" Value="{Binding YourShare}" Height="6"
+                           Foreground="{DynamicResource Signal.Good}" Background="{DynamicResource Signal.Bad}" />
+              <TextBlock Classes="title" Text="{Binding Verdict}" TextWrapping="Wrap" />
+            </StackPanel>
+            </StackPanel>
+            </Border>
+
+            <!-- Gruppe „Verlauf“ -->
+            <Border Classes="panel">
+            <StackPanel Spacing="4">
+              <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+          <Image Source="{l:Icon clock, Size=20}" />
+          <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T pvp.history}" />
+        </Grid>
+              <ItemsControl ItemsSource="{Binding Events}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PvpEventLine">
+                    <Grid ColumnDefinitions="118,*,Auto" Margin="0,3">
+                      <TextBlock Classes="num small muted" Text="{Binding Time}" TextAlignment="Left" />
+                      <TextBlock Grid.Column="1" Classes="small" Classes.died="{Binding YouDied}" Classes.won="{Binding !YouDied}" Text="{Binding Text}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Column="2" Classes="small muted" Text="{Binding Place}" Margin="12,0,0,0" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Panel>
+</UserControl>

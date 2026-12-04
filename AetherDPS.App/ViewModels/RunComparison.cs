@@ -3,8 +3,15 @@ using AetherDPS.Engine;
 
 namespace AetherDPS.App.ViewModels;
 
-/// <summary>Ein Boss im Lauf: ab wann, wie lange, Gruppen-DPS, gelegt oder nicht, Hinweis (Versuche, Erfassung).</summary>
-public sealed record BossLine(string Name, string From, string Duration, string GroupDps, bool Killed, string Note = "");
+/// <summary>Ein Boss im Lauf: ab wann, wie lange, Gruppen-DPS, gelegt oder nicht, Hinweis (Versuche, Erfassung), DPS je Spieler.</summary>
+public sealed record BossLine(string Name, string From, string Duration, string GroupDps, bool Killed, string Note = "",
+    IReadOnlyList<BossPlayerChip>? Players = null)
+{
+    public bool HasPlayers => Players is { Count: > 0 };
+}
+
+/// <summary>Ein Spieler an einem Boss: Klassenbild, Name, DPS (deine in Gold).</summary>
+public sealed record BossPlayerChip(string Name, string Dps, bool IsUser, Avalonia.Media.Imaging.Bitmap? ClassIcon);
 
 /// <summary>
 /// Ein Lauf im Vergleich zu deinen früheren Läufen: DPS gegen alle Läufe derselben Kategorie (Expedition,
@@ -19,6 +26,13 @@ public sealed class RunComparison
     /// <summary>„Expeditionen“, „Transzendenz“ … für Legende und Überschrift.</summary>
     public string KindText { get; }
     public ArchivedPlayer? User { get; }
+    /// <summary>
+    /// Verglichen wird die Boss-DPS (Schaden auf Bosse durch Bosskampfzeit), sobald es genug frühere Läufe mit
+    /// Boss-DPS gibt; sonst wie früher die DPS über den ganzen Lauf (Läufe vor dem 19.10.2026 kennen keine Boss-DPS).
+    /// </summary>
+    public bool BossMetric { get; }
+    /// <summary>Dein Wert in der gewählten Größe (Boss-DPS oder Lauf-DPS).</summary>
+    public double UserDps { get; }
     public IReadOnlyList<double> DpsHistory { get; }
     public double DpsAverage { get; }
     public double DpsBest { get; }
@@ -43,7 +57,11 @@ public sealed class RunComparison
             ? all.Where(r => r.Id != run.Id && r.StartedAt < run.StartedAt && RunCategory.Of(r) == Kind).ToList()
             : [];
         // DPS: alle Läufe derselben Kategorie (mehr Vergleichswerte); Zeit: nur derselbe Dungeon
-        DpsHistory = earlier.Select(r => r.Players.FirstOrDefault(p => p.IsUser)?.Dps).OfType<double>().ToList();
+        var bossHistory = earlier.Select(r => r.Players.FirstOrDefault(p => p.IsUser)?.BossDps).OfType<double>().ToList();
+        var runHistory = earlier.Select(r => r.Players.FirstOrDefault(p => p.IsUser)?.Dps).OfType<double>().ToList();
+        BossMetric = User?.BossDps is not null && (bossHistory.Count >= 2 || bossHistory.Count >= runHistory.Count);
+        DpsHistory = BossMetric ? bossHistory : runHistory;
+        UserDps = User is null ? double.NaN : BossMetric ? User.BossDps!.Value : User.Dps;
         DpsAverage = DpsHistory.Count > 0 ? DpsHistory.Average() : double.NaN;
         DpsBest = DpsHistory.Count > 0 ? DpsHistory.Max() : double.NaN;
 
@@ -66,8 +84,10 @@ public sealed class RunComparison
                 : Loc.T("now.verdict_behind", Dur(TimeSpan.FromSeconds(Math.Max(0, run.DurationSeconds - TimeBest)))));
         if (User is not null && double.IsFinite(DpsAverage) && DpsAverage > 0)
         {
-            double diff = (User.Dps / DpsAverage - 1) * 100;
-            parts.Add(Loc.T(diff >= 0 ? "now.verdict_dps_up" : "now.verdict_dps_down", Math.Abs(diff).ToString("0", Loc.Culture)));
+            double diff = (UserDps / DpsAverage - 1) * 100;
+            string key = BossMetric ? (diff >= 0 ? "now.verdict_boss_up" : "now.verdict_boss_down")
+                : (diff >= 0 ? "now.verdict_dps_up" : "now.verdict_dps_down");
+            parts.Add(Loc.T(key, Math.Abs(diff).ToString("0", Loc.Culture)));
         }
         Verdict = !Comparable ? Loc.T("now.verdict_not_comparable", KindText)
             : parts.Count > 0 ? string.Join(Loc.T("now.verdict_join"), parts)
@@ -88,13 +108,30 @@ public sealed class RunComparison
 
     public static List<RunBoss> Significant(ArchivedRun run) => run.Bosses.Where(b => b.IsSignificant(run.TotalDamage)).ToList();
 
-    public static IEnumerable<BossLine> BossLines(ArchivedRun run) => Significant(run).Select(b =>
+    /// <summary>Wert, den Liste und Messlatte für dich zeigen: Boss-DPS, wenn der Lauf sie kennt, sonst Lauf-DPS.</summary>
+    public static double ShownDps(ArchivedPlayer p) => p.BossDps ?? p.Dps;
+
+    /// <param name="withPlayers">DPS je Spieler unter jedem Boss (Kämpfe), auf „Jetzt“ ohne.</param>
+    public static IEnumerable<BossLine> BossLines(ArchivedRun run, bool withPlayers = false) => Significant(run).Select(b =>
     {
         var notes = new List<string>();
         if (b.Attempts > 1) notes.Add(Loc.T("runs.attempts", b.Attempts));
         if (b.Coverage is double c && c < 99.5) notes.Add(Loc.T("fights.coverage", Math.Min(100, c).ToString("0", Loc.Culture)));
+        List<BossPlayerChip>? chips = null;
+        if (withPlayers && b.Players is { Count: > 0 })
+        {
+            var byId = run.Players.ToDictionary(p => p.PlayerId);
+            chips = b.Players.Where(bp => byId.ContainsKey(bp.PlayerId))
+                .OrderByDescending(bp => bp.Dps)
+                .Select(bp =>
+                {
+                    var p = byId[bp.PlayerId];
+                    string name = p.Name.StartsWith("Player_", StringComparison.Ordinal) ? Loc.T("player.unknown", p.PlayerId) : p.Name;
+                    return new BossPlayerChip(name, Format.CompactFixed(bp.Dps) + "/s", p.IsUser, ClassVisuals.Icon(p.ClassId));
+                }).ToList();
+        }
         return new BossLine(b.Name, Loc.T("now.boss_from", RunArchive.Fmt(b.StartOffset)), Dur(b.Duration),
-            Format.CompactFixed(b.Damage / Math.Max(1, b.Duration.TotalSeconds)) + "/s", b.Killed, string.Join(Loc.T("now.verdict_join"), notes));
+            Format.CompactFixed(b.GroupDps) + "/s", b.Killed, string.Join(Loc.T("now.verdict_join"), notes), chips);
     });
 
     /// <summary>Dauer mit Einheit, damit „18:18“ nicht wie eine Uhrzeit aussieht.</summary>

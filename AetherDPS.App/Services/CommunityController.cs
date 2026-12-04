@@ -74,6 +74,33 @@ public sealed partial class CommunityController(
         if (yes) _ = Task.Run(() => community.PingIfDueAsync());
     }
 
+    // ---------- Community-Daten (Vorschau, einmal fragen) ----------
+
+    /// <summary>Einmal fragen, ob die Community-Daten an sollen (nur Vorschau-Builds, nicht zusammen mit der Zähler-Frage).</summary>
+    public void OfferCommunityData(CommunityData data)
+    {
+        if (settings.CommunityData is not null || settings.UsageStats is null) return;
+        hub?.ShowNotice(new HubNotice
+        {
+            Id = "community",
+            Icon = "group",
+            Title = Loc.T("community_offer.title"),
+            Text = Loc.T("community_offer.text"),
+            PrimaryText = Loc.T("community_offer.yes"),
+            Primary = new RelayCommand(() => AnswerCommunity(data, true)),
+            SecondaryText = Loc.T("community_offer.no"),
+            Secondary = new RelayCommand(() => AnswerCommunity(data, false)),
+        });
+    }
+
+    private void AnswerCommunity(CommunityData data, bool yes)
+    {
+        settings.CommunityData = yes;
+        settings.Save();
+        hub?.RemoveNotice("community");
+        if (yes) _ = data.FlushAsync();
+    }
+
     // ---------- Discord-Profil (einmal fragen) ----------
 
     internal void ShowPresenceOffer() => hub?.ShowNotice(new HubNotice

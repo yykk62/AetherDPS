@@ -6,8 +6,8 @@
              x:Class="AetherDPS.App.Views.FightsView"
              x:DataType="vm:RunsViewModel">
 
-  <!-- Ort „Kämpfe“: links alle Läufe nach Tagen, rechts der gewählte Lauf (teilbar als Bild),
-       darunter die Kampfanalyse des gewählten Spielers als einzige Mulde (das Instrument). -->
+  <!-- Ort „Kämpfe“: links alle Läufe nach Tagen, rechts zwei Gruppen: der gewählte Lauf (teilbar als
+       Bild, mit den Aktionen darunter) und die Kampfanalyse des gewählten Spielers. -->
   <Panel>
     <!-- Leer -->
     <StackPanel IsVisible="{Binding !HasAnyRun}" Spacing="8" MaxWidth="560" HorizontalAlignment="Left" Margin="32,40,32,0">
@@ -55,9 +55,12 @@
 
       <!-- ── Gewählter Lauf ──────────────────────────────────── -->
       <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="16" Margin="28,22,32,28" IsVisible="{Binding HasRun}">
+        <StackPanel Spacing="16" Margin="20,20,24,28" IsVisible="{Binding HasRun}">
+          <!-- Gruppe „Lauf“ -->
+          <Border Classes="panel" Padding="24,18,24,14">
+          <StackPanel Spacing="14">
           <!-- Teilbarer Teil: wird als Bild kopiert bzw. an Discord geschickt -->
-          <Border Name="DetailsCard" Background="{DynamicResource Surface.Frame}" Padding="0,0,0,6">
+          <Border Name="DetailsCard" Background="{DynamicResource Surface.Panel}" Padding="0,0,0,6">
             <StackPanel Spacing="14">
               <StackPanel Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="12">
@@ -75,19 +78,21 @@
 
               <!-- Gruppe: Klick wählt den Spieler für die Kampfanalyse -->
               <StackPanel Spacing="2">
-                <Grid ColumnDefinitions="*,92,72,64" Margin="12,0,12,6">
-                  <TextBlock Classes="section" Text="{l:T now.party}" />
-                  <TextBlock Grid.Column="1" Classes="small muted num" Text="{l:T now.col_dps}" VerticalAlignment="Bottom" />
-                  <TextBlock Grid.Column="2" Classes="small muted num" Text="{l:T fights.col_damage}" VerticalAlignment="Bottom" />
-                  <TextBlock Grid.Column="3" Classes="small muted num" Text="{l:T now.col_share}" VerticalAlignment="Bottom" />
+                <Grid ColumnDefinitions="Auto,*,100,92,72,64" Margin="12,0,12,6">
+                  <Image Source="{l:Icon group, Size=16}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="1" Classes="section" Text="{l:T now.party}" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="2" Classes="small muted num" Text="{l:T now.col_boss_dps}" VerticalAlignment="Bottom" ToolTip.Tip="{l:T now.boss_dps_tip}" />
+                  <TextBlock Grid.Column="3" Classes="small muted num" Text="{l:T now.col_run_dps}" VerticalAlignment="Bottom" ToolTip.Tip="{l:T now.run_dps_tip}" />
+                  <TextBlock Grid.Column="4" Classes="small muted num" Text="{l:T fights.col_damage}" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="5" Classes="small muted num" Text="{l:T now.col_share}" VerticalAlignment="Bottom" />
                 </Grid>
-                <Border Classes="framerule" />
+                <Border Classes="rule" />
                 <ItemsControl ItemsSource="{Binding Players}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PlayerRow">
                       <Button Classes="playerrow" Classes.current="{Binding IsSelected}" Classes.me="{Binding IsUser}"
                               Command="{Binding $parent[UserControl].((vm:RunsViewModel)DataContext).SelectPlayerCommand}" CommandParameter="{Binding}">
-                        <Grid ColumnDefinitions="28,12,*,92,72,64">
+                        <Grid ColumnDefinitions="28,12,*,100,92,72,64">
                           <Image Source="{Binding ClassIcon}" Width="24" Height="24" VerticalAlignment="Center" />
                           <StackPanel Grid.Column="2" Spacing="5" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -99,9 +104,10 @@
                             </StackPanel>
                             <ProgressBar Classes="trace" Value="{Binding BarPercent}" Foreground="{Binding ClassBrush}" />
                           </StackPanel>
-                          <TextBlock Grid.Column="3" Classes="num" Text="{Binding Dps}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="4" Classes="num secondary" Text="{Binding Total}" VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="5" Classes="num secondary" Text="{Binding Share}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="3" Classes="num" Text="{Binding BossDps}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="4" Classes="num secondary" Text="{Binding Dps}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="5" Classes="num secondary" Text="{Binding Total}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="6" Classes="num secondary" Text="{Binding Share}" VerticalAlignment="Center" />
                         </Grid>
                       </Button>
                     </DataTemplate>
@@ -111,16 +117,18 @@
 
               <!-- Bosse -->
               <StackPanel Spacing="2">
-                <Grid ColumnDefinitions="*,80,92,120" Margin="12,0,12,6">
-                  <TextBlock Classes="section" Text="{l:T now.bosses}" />
-                  <TextBlock Grid.Column="1" Classes="small muted num" Text="{l:T now.col_from}" VerticalAlignment="Bottom" />
-                  <TextBlock Grid.Column="2" Classes="small muted num" Text="{l:T now.col_duration}" VerticalAlignment="Bottom" />
-                  <TextBlock Grid.Column="3" Classes="small muted num" Text="{l:T now.col_group_dps}" VerticalAlignment="Bottom" />
+                <Grid ColumnDefinitions="Auto,*,80,92,120" Margin="12,0,12,6">
+                  <Image Source="{l:Icon skull, Size=16}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="1" Classes="section" Text="{l:T now.bosses}" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="2" Classes="small muted num" Text="{l:T now.col_from}" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="3" Classes="small muted num" Text="{l:T now.col_duration}" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="4" Classes="small muted num" Text="{l:T now.col_group_dps}" VerticalAlignment="Bottom" />
                 </Grid>
-                <Border Classes="framerule" />
+                <Border Classes="rule" />
                 <ItemsControl ItemsSource="{Binding Bosses}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:BossLine">
+                      <StackPanel Margin="0,0,0,4">
                       <Grid ColumnDefinitions="18,10,*,80,92,120" MinHeight="32" Margin="12,0">
                         <Image Source="{Binding Killed, Converter={x:Static views:NowView.KilledIcon}}" Width="16" Height="16" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -131,6 +139,24 @@
                         <TextBlock Grid.Column="4" Classes="num" Text="{Binding Duration}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="5" Classes="num secondary" Text="{Binding GroupDps}" VerticalAlignment="Center" />
                       </Grid>
+                      <!-- DPS je Spieler an diesem Boss (ab seinem ersten Treffer), beste zuerst -->
+                      <ItemsControl ItemsSource="{Binding Players}" IsVisible="{Binding HasPlayers}" Margin="40,0,12,4">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:BossPlayerChip">
+                            <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,18,2">
+                              <Image Source="{Binding ClassIcon}" Width="14" Height="14" VerticalAlignment="Center" />
+                              <TextBlock Classes="small secondary" Classes.self="{Binding IsUser}" Text="{Binding Name}" VerticalAlignment="Center" />
+                              <TextBlock Classes="small" Classes.self="{Binding IsUser}" Text="{Binding Dps}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -140,6 +166,7 @@
             </StackPanel>
           </Border>
 
+          <Border Classes="rule" />
           <!-- Aktionen: ruhig; Löschen ohne Nachfrage, dafür mit Rückgängig -->
           <Grid ColumnDefinitions="*,Auto">
           <WrapPanel Orientation="Horizontal">
@@ -177,24 +204,30 @@
             </StackPanel>
           </Button>
           </Grid>
+          </StackPanel>
+          </Border>
 
-          <!-- Kampfanalyse: das Instrument dieses Orts -->
-          <Border Classes="well" IsVisible="{Binding HasPlayer}">
+          <!-- Gruppe „Kampfanalyse“ des gewählten Spielers -->
+          <Border Classes="panel" IsVisible="{Binding HasPlayer}" Padding="24,16,24,20">
             <StackPanel Spacing="14">
               <StackPanel Spacing="2">
-                <TextBlock Classes="small muted" Text="{l:T fights.analysis}" />
+                <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,10">
+                  <Image Source="{l:Icon bolt, Size=20}" />
+                  <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T fights.analysis}" />
+                </Grid>
                 <TextBlock Classes="title" Text="{Binding PlayerTitle}" />
                 <TextBlock Classes="secondary" Text="{Binding PlayerFacts}" TextWrapping="Wrap" />
               </StackPanel>
 
               <StackPanel Spacing="2">
-                <Grid ColumnDefinitions="36,*,84,72,64,72" Margin="0,0,0,4">
-                  <TextBlock Grid.ColumnSpan="2" Classes="section" Text="{l:T fights.skills}" />
+                <Grid ColumnDefinitions="36,*,84,72,64,72" Margin="0,0,0,6">
+                  <TextBlock Grid.ColumnSpan="2" Classes="section" Text="{l:T fights.skills}" VerticalAlignment="Bottom" />
                   <TextBlock Grid.Column="2" Classes="small muted num" Text="{l:T fights.col_damage}" VerticalAlignment="Bottom" />
                   <TextBlock Grid.Column="3" Classes="small muted num" Text="{l:T now.col_share}" VerticalAlignment="Bottom" />
                   <TextBlock Grid.Column="4" Classes="small muted num" Text="{l:T fights.col_hits}" VerticalAlignment="Bottom" />
                   <TextBlock Grid.Column="5" Classes="small muted num" Text="{l:T fights.col_crit}" VerticalAlignment="Bottom" />
                 </Grid>
+                <Border Classes="rule" Margin="0,0,0,4" />
                 <ItemsControl ItemsSource="{Binding Skills}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SkillLine">
@@ -219,13 +252,13 @@
                 </ItemsControl>
               </StackPanel>
 
-              <Border Classes="rule" />
-              <StackPanel Spacing="2">
-                <Grid ColumnDefinitions="36,*,84,64" Margin="0,0,0,4">
-                  <TextBlock Grid.ColumnSpan="2" Classes="section" Text="{l:T fights.buffs}" />
+              <StackPanel Spacing="2" Margin="0,8,0,0">
+                <Grid ColumnDefinitions="36,*,84,64" Margin="0,0,0,6">
+                  <TextBlock Grid.ColumnSpan="2" Classes="section" Text="{l:T fights.buffs}" VerticalAlignment="Bottom" />
                   <TextBlock Grid.Column="2" Classes="small muted num" Text="{l:T fights.col_uptime}" VerticalAlignment="Bottom" />
                   <TextBlock Grid.Column="3" Classes="small muted num" Text="{l:T fights.col_count}" VerticalAlignment="Bottom" />
                 </Grid>
+                <Border Classes="rule" Margin="0,0,0,4" />
                 <TextBlock Classes="small muted" Text="{l:T runs.buffs_empty}" IsVisible="{Binding !HasBuffs}" TextWrapping="Wrap" />
                 <ItemsControl ItemsSource="{Binding Buffs}">
                   <ItemsControl.ItemTemplate>

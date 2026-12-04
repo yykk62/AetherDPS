@@ -39,6 +39,50 @@ public sealed class FeatureTests : IDisposable
     }
 
     [Fact]
+    public void Boss_DPS_zaehlt_nur_Bossschaden_ab_dem_eigenen_ersten_Treffer()
+    {
+        using var host = NewHost();
+        var archive = host.Get<RunArchive>();
+        host.Get<MeterSettings>().PartyOnly = false;
+        const int Boss = 7001, Trash = 5001;
+        host.Feed(SyntheticPackets.Heartbeat(), 1_000);
+        host.Mode.Activate();
+        host.Feed(SyntheticPackets.MobInfo(Boss, 2300708, 10_000_000), 1_100);
+        // Trash (Pakete tragen die aktuelle Uhrzeit) – legt auch die Spieler an
+        host.Feed(SyntheticPackets.Damage(Trash, 101, 11000001, 100_000), 1_200);
+        host.Feed(SyntheticPackets.Damage(Trash, 102, 17000001, 1_000), 1_300);
+        // Bosstreffer mit festen Zeitpunkten direkt in die Sitzung
+        var entities = host.Get<AionDpsMeter.Services.Services.Entity.EntityTracker>();
+        var sessions = host.Get<AionDpsMeter.Services.Services.Session.CombatSessionManager>();
+        var t0 = DateTime.Now.AddMinutes(1);
+        var bossMob = entities.GetTargetMob(Boss)!;
+        void Hit(int player, double second, long damage) => sessions.ProcessDamageEvent(new AionDpsMeter.Core.Models.PlayerDamage
+        {
+            DateTime = t0.AddSeconds(second), SourceEntity = entities.GetPlayerEntity(player)!, TargetEntity = bossMob,
+            Skill = new AionDpsMeter.Core.Models.Skill { Id = 1 }, CharacterClass = new AionDpsMeter.Core.Models.CharacterClass(), Damage = damage,
+        });
+        // 101 ab Sekunde 2 am Boss: 60.000 in 10 s; 102 kommt spät (Läufer) und macht 40.000 in 4 s
+        for (int s = 2; s <= 12; s += 2) Hit(101, s, 10_000);
+        Hit(102, 8, 20_000);
+        Hit(102, 12, 20_000);
+        host.Mode.Standby();
+
+        var run = Assert.Single(archive.All());
+        var early = run.Players.Single(p => p.PlayerId == 101);
+        var late = run.Players.Single(p => p.PlayerId == 102);
+        Assert.Equal(60_000, early.BossDamage);
+        Assert.Equal(6_000, early.BossDps!.Value, 1);
+        Assert.Equal(10_000, late.BossDps!.Value, 1);
+        var boss = Assert.Single(run.Bosses);
+        Assert.Equal(10, boss.FightSeconds, 1);
+        Assert.Equal(2, boss.Players!.Count);
+
+        // alte Läufe ohne Boss-Daten bleiben lesbar
+        var old = early with { BossDamage = 0, BossSeconds = 0 };
+        Assert.Null(old.BossDps);
+    }
+
+    [Fact]
     public void Leerer_Lauf_wird_nicht_archiviert()
     {
         using var host = NewHost();
@@ -71,9 +115,10 @@ public sealed class FeatureTests : IDisposable
         using var host = NewHost();
         var list = host.Get<ChecklistService>();
         var item = list.Data.Items[0];
-        item.DoneAt = DateTime.Parse("2026-10-13 07:00");
-        Assert.True(list.IsDone(item, DateTime.Parse("2026-10-13 20:00")));
-        Assert.False(list.IsDone(item, DateTime.Parse("2026-10-14 06:30")));   // nach dem nächsten Reset
+        // Reset 09:00 (im Spiel bestätigt 18.10.2026)
+        item.DoneAt = DateTime.Parse("2026-10-13 10:00");
+        Assert.True(list.IsDone(item, DateTime.Parse("2026-10-14 08:30")));
+        Assert.False(list.IsDone(item, DateTime.Parse("2026-10-14 09:30")));   // nach dem nächsten Reset
     }
 
     [Fact]
@@ -99,7 +144,7 @@ public sealed class FeatureTests : IDisposable
         // Abklingzeit für Skill X kommt beim Auslösen (VOR dem Treffer), dann trifft 101 mit Skill X → Stimme 1;
         // danach umgekehrte Reihenfolge → Stimme 2 → 101 bist du
         var skill = AionDpsMeter.Core.GameData.Services.GameDataProvider.Instance.GetSkillOrDefault(11000001);
-        void Cooldown() => host.Sessions.RegisterSkillCdEvent(new AionDpsMeter.Services.Services.Timed.TimedEvent
+        void Cooldown() => host.Sessions.RegisterSkillCdUpdateEvent(new AionDpsMeter.Services.Services.Timed.TimedEvent
         {
             Id = (uint)skill.Id, Name = skill.Name, IconUrl = "", Duration = TimeSpan.FromSeconds(8),
         });
@@ -199,6 +244,91 @@ public sealed class FeatureTests : IDisposable
         Assert.Equal(3, rift.IntervalHours);
         Assert.False(rift.Enabled);            // An/aus bleibt erhalten
         Assert.False(rift.Reminder);
+    }
+
+    [Fact]
+    public void Offener_Riss_bleibt_stehen_statt_auf_den_naechsten_zu_springen()
+    {
+        using var host = NewHost();
+        var timers = host.Get<TimerService>();
+        var rift = timers.Schedules.Single(s => s.Id == "rift");
+        Assert.Equal(10, rift.OpenMinutes);   // aus dem Katalog, auch für ältere timer.json
+        var t = DateTime.Parse("2026-10-18 17:03:30");   // Riss um 17:00, offen bis 17:10
+
+        // Ohne Vorschau wie bisher: gleich der nächste Termin
+        Assert.Equal(DateTime.Parse("2026-10-18 20:00"), timers.Items(t).Single(i => i.Kind == TimerKind.Schedule && i.Category == "Riss").DueAt);
+
+        timers.OpenPhases = true;
+        var open = timers.Items(t).Single(i => i.Category == "Riss");
+        Assert.True(open.Open);
+        Assert.Equal(DateTime.Parse("2026-10-18 17:10"), open.OpenUntil);
+        Assert.False(timers.Items(t.AddMinutes(7)).Single(i => i.Category == "Riss").Open);   // 17:10:30 wieder zu
+
+        // Je Termin und global abschaltbar
+        timers.SetScheduleShowOpen(rift, false);
+        Assert.False(timers.Items(t).Single(i => i.Category == "Riss").Open);
+        timers.SetScheduleShowOpen(rift, true);
+        timers.Settings.OverlayShowOpen = false;
+        Assert.False(timers.Items(t).Single(i => i.Category == "Riss").Open);
+    }
+
+    [Fact]
+    public void Vorschau_kennt_Beritra_Shugofesta_und_die_Abyss_Bosse_als_Termine()
+    {
+        using var host = NewHost();
+        var timers = host.Get<TimerService>();
+        Assert.DoesNotContain(timers.Schedules, s => s.IsPreviewOnly);   // ohne Vorschau wie bisher
+
+        timers.OpenPhases = true;
+        var ids = timers.Schedules.Select(s => s.Id).ToList();
+        Assert.Contains("beritra", ids);
+        Assert.Contains("shugo", ids);
+        var t = DateTime.Parse("2026-10-20 04:24:25");
+        Assert.Equal(DateTime.Parse("2026-10-20 04:30"), timers.Schedules.Single(s => s.Id == "beritra").Next(t));
+        Assert.Equal(DateTime.Parse("2026-10-20 05:00"), timers.Schedules.Single(s => s.Id == "shugo").Next(t));
+        Assert.False(timers.Schedules.Single(s => s.Id == "beritra").Reminder);   // stündlich: ohne Glocke
+        var shugo = timers.Schedules.Single(s => s.Id == "shugo");
+        Assert.Equal(3, shugo.OpenMinutes);   // Eintritt genau 3 Min. (im Spiel bestätigt)
+        Assert.False(shugo.Unconfirmed);
+
+        // Abyss-Bosse je Zeitplan ein Termin, Namen aus den Spieldaten
+        var world = timers.Schedules.Single(s => s.DisplayName == "Reshanta-Weltbosse");
+        Assert.Equal([DayOfWeek.Monday, DayOfWeek.Thursday, DayOfWeek.Saturday], world.Days);
+        Assert.Equal(["21:30"], world.Times);
+        var friSun = timers.Schedules.Single(s => s.Days.SequenceEqual([DayOfWeek.Sunday, DayOfWeek.Friday]) && s.IsPreviewOnly);
+        Assert.Contains("Nahma", friSun.DisplayName);
+        Assert.Contains(timers.Items(t), i => i.Name == "Reshanta-Weltbosse" && i.DueAt == DateTime.Parse("2026-10-22 21:30"));
+
+        // bleibt gespeichert, aber ein Build ohne Vorschau zeigt die Termine nicht
+        using var again = NewHost();
+        Assert.DoesNotContain(again.Get<TimerService>().Items(t), i => i.Name == "Reshanta-Weltbosse");
+    }
+
+    [Fact]
+    public void Start_eines_Termins_loest_einmal_die_Einblendung_aus()
+    {
+        using var host = NewHost();
+        var timers = host.Get<TimerService>();
+        var started = new List<(string Title, string Text)>();
+        timers.Started += (title, text) => started.Add((title, text));
+        var t = DateTime.Parse("2026-10-18 17:00:05");
+
+        timers.Tick(t);
+        Assert.Empty(started);   // ohne Vorschau nichts
+
+        timers.OpenPhases = true;
+        timers.Tick(t);
+        timers.Tick(t.AddSeconds(20));   // gleicher Start → nur einmal
+        var banner = Assert.Single(started);
+        Assert.Equal("Raumzeit-Riss", banner.Title);
+        Assert.Contains("10", banner.Text);
+
+        timers.Tick(t.AddMinutes(5));   // später nicht mehr
+        Assert.Single(started);
+
+        timers.Settings.StartBanner = false;
+        timers.Tick(DateTime.Parse("2026-10-18 20:00:10"));
+        Assert.Single(started);
     }
 
     [Fact]

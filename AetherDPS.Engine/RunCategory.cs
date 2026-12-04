@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace AetherDPS.Engine;
 
 /// <summary>Art eines Laufs. Nur die ersten fünf fließen in Vergleiche, Bestzeiten und die Messlatte ein.</summary>
-public enum RunKind { Expedition, Conquest, Transcendence, Daily, Abyss, Instance, World, Unknown }
+public enum RunKind { Expedition, Conquest, Transcendence, Daily, Abyss, Instance, World, Unknown, Nightmare, Rift }
 
 /// <summary>
 /// Ordnet einen Lauf einer Kategorie zu (GameData/dungeon_categories.json): Expedition (Erkundung), Eroberung
@@ -20,6 +20,8 @@ public static class RunCategory
     {
         Load();
         if (run.DungeonId > 0) return Dungeon(run.DungeonId);
+        // Karte mit bekannter Kategorie, die eine ältere Version nicht als Instanz erkannt hat (z. B. Albtraum 200003)
+        if (run.MapId > 0 && byDungeon!.ContainsKey(run.MapId)) return Dungeon(run.MapId);
         if (run.MapId > 0)
             return abyssMaps.Contains(run.MapId) ? RunKind.Abyss : run.InInstance ? RunKind.Instance : RunKind.World;
         // ältere Läufe kennen nur den Namen: „Krao Cave (Schwer)“ → Dungeon
@@ -31,6 +33,16 @@ public static class RunCategory
     {
         var kind = byDungeon!.GetValueOrDefault(id, RunKind.Instance);
         return kind == RunKind.Expedition && GameText.DungeonDifficulty(id) is "normal" or "hard" ? RunKind.Conquest : kind;
+    }
+
+    /// <summary>Kategorie einer Karte (für den Ertrag je Tätigkeit): Dungeon-Kategorie, Abyss, sonstige Instanz oder Welt.</summary>
+    public static RunKind OfMap(int mapId, bool inInstance)
+    {
+        Load();
+        if (mapId > 0 && byDungeon!.ContainsKey(mapId)) return Dungeon(mapId);
+        if (abyssMaps.Contains(mapId)) return RunKind.Abyss;
+        if (inInstance && mapId > 0 && GameText.DungeonDifficulty(mapId) is not null) return Dungeon(mapId);
+        return inInstance ? RunKind.Instance : RunKind.World;
     }
 
     public static bool IsComparable(RunKind kind) =>
@@ -62,8 +74,11 @@ public static class RunCategory
                     foreach (var id in list.EnumerateArray()) map[id.GetInt32()] = kind;
             }
             Add("expedition", RunKind.Expedition);
+            Add("conquest", RunKind.Conquest);   // Eroberungen ohne Schwierigkeit in dungeons.json
             Add("transcendence", RunKind.Transcendence);
             Add("daily", RunKind.Daily);
+            Add("nightmare", RunKind.Nightmare);
+            Add("rift", RunKind.Rift);             // Raumzeit-Riss: kurze PvP-Besuche, Ertrag statt Bestzeit   // Albtraum: je Lauf andere Bosse und Stufen, darum (noch) nicht vergleichbar
             if (doc.RootElement.TryGetProperty("abyssMaps", out var abyss))
                 abyssMaps = abyss.EnumerateArray().Select(e => e.GetInt32()).ToHashSet();
         }

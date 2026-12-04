@@ -8,27 +8,35 @@ const guides = (await getCollection('guides', (g) => !g.data.draft)).sort((a, b)
 const date = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' });
 ---
 <Base title={t('guides.title')}>
+  <PageHead image="/img/guides.webp" title={t('guides.title')} lead={t('guides.lead')} />
   <div class="wrap">
-    <PageHead image="/img/guides.webp" eyebrow="Wissen" title={t('guides.title')} lead={t('guides.lead')} />
-    <div class="grid">
+    <ul class="guides">
       {guides.map((g) => (
-        <a class="card" href={`/guides/${g.id}`}>
-          <div class="tags">{g.data.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
-          <h3>{g.data.title}</h3>
-          <p>{g.data.description}</p>
-          <p class="small">{t('guides.updated')} {date.format(g.data.updated)}</p>
-        </a>
+        <li>
+          <a href={`/guides/${g.id}`}>
+            <span class="tags">{g.data.tags.map((tag) => <span class="tag">{tag}</span>)}</span>
+            <strong>{g.data.title}</strong>
+            <span class="secondary">{g.data.description}</span>
+            <span class="small muted">{t('guides.updated')} {date.format(g.data.updated)}</span>
+          </a>
+        </li>
       ))}
-      <a class="card" href="https://wakayashi.gg/aion2" rel="noopener">
-        <div class="tags"><span class="tag gold">Wakayashi</span></div>
-        <h3>{t('guides.classes')} ↗</h3>
-        <p>{t('guides.classesText')}</p>
-      </a>
-    </div>
+      <li>
+        <a href="https://wakayashi.gg/aion2" rel="noopener">
+          <span class="tags"><span class="tag">Wakayashi</span><span class="tag">{t('guides.external')}</span></span>
+          <strong>{t('guides.classes')}</strong>
+          <span class="secondary">{t('guides.classesText')}</span>
+          <span class="small muted">wakayashi.gg</span>
+        </a>
+      </li>
+    </ul>
   </div>
 </Base>
 
 <style>
-  .tags { display: flex; gap: 6px; margin-bottom: 8px; }
-  .card .small { margin-top: 10px; }
+  .guides { list-style: none; margin: 8px 0 0; padding: 0; max-width: 860px; }
+  .guides a { display: grid; gap: 6px; padding: 20px 0; border-bottom: 1px solid var(--line); border-radius: var(--r-ctl); color: var(--text); text-decoration: none; }
+  .guides a:hover { background: rgba(255, 255, 255, 0.03); }
+  .tags { display: flex; gap: 6px; }
+  .guides strong { font: 600 1.45rem/1.2 var(--font-display); font-stretch: 87.5%; color: var(--parch-50); }
 </style>

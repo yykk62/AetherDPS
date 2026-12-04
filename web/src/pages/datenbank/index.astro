@@ -3,29 +3,40 @@ import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
 import Icon from '../../components/Icon.astro';
 import { t } from '../../i18n';
+import { fieldBosses, pets } from '../../lib/gamedata';
 
+const bossCount = fieldBosses().reduce((n, m) => n + m.bosses.length, 0);
 const entries = [
-  ['dragon', t('db.fieldbosses'), t('db.fieldbossesText'), '/datenbank/feldbosse'],
-  ['paw', t('db.pets'), t('db.petsText'), '/datenbank/pets'],
-  ['castle', t('db.dungeons'), t('db.dungeonsText'), ''],
-  ['globe', t('db.terms'), t('db.termsText'), ''],
+  ['map', t('nav.map'), t('db.mapText'), '/karte', ''],
+  ['paw', t('db.pets'), t('db.petsText'), '/datenbank/pets', t('db.petCount', pets().length)],
+  ['dragon', t('db.fieldbosses'), t('db.fieldbossesText'), '/datenbank/feldbosse', t('db.bossCount', bossCount)],
+  ['castle', t('db.dungeons'), t('db.dungeonsText'), '', ''],
+  ['globe', t('db.terms'), t('db.termsText'), '', ''],
 ];
 ---
 <Base title={t('db.title')}>
+  <PageHead image="/img/karte.webp" title={t('db.title')} lead={t('db.lead')} />
   <div class="wrap">
-    <PageHead image="/img/feldbosse.webp" eyebrow="Spieldaten" title={t('db.title')} lead={t('db.lead')} />
-    <div class="grid">
-      {entries.map(([icon, title, text, href]) =>
-        href ? (
-          <a class="card feature" href={href}><Icon name={icon} size={56} class="icon" /><h3>{title}</h3><p>{text}</p></a>
-        ) : (
-          <div class="card feature soon"><Icon name={icon} size={56} class="icon" /><h3>{title} <span class="tag">{t('common.soon')}</span></h3><p>{text}</p></div>
-        ),
-      )}
-    </div>
+    <ul class="entries">
+      {entries.map(([icon, title, text, href, meta]) => (
+        <li class:list={{ soon: !href }}>
+          {href ? (
+            <a href={href}><Icon name={icon} size={56} /><span><strong>{title}</strong><span class="secondary">{text}</span></span><span class="meta muted">{meta}</span></a>
+          ) : (
+            <div><Icon name={icon} size={56} /><span><strong>{title}</strong><span class="secondary">{text}</span></span><span class="tag">{t('common.soon')}</span></div>
+          )}
+        </li>
+      ))}
+    </ul>
+    <p class="muted small">{t('db.source')}</p>
   </div>
 </Base>
 
 <style>
+  .entries { list-style: none; margin: 8px 0 24px; padding: 0; max-width: 860px; }
+  .entries a, .entries li > div { display: grid; grid-template-columns: 56px 1fr auto; gap: 20px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); border-radius: var(--r-ctl); color: var(--text); text-decoration: none; }
+  .entries a:hover { background: rgba(255, 255, 255, 0.03); }
+  .entries span:not(.tag):not(.meta) { display: grid; gap: 2px; line-height: 1.35; }
+  .entries strong { font: 600 1.3rem/1.2 var(--font-display); font-stretch: 87.5%; color: var(--parch-50); }
   .soon { opacity: 0.6; }
 </style>

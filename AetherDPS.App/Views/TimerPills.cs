@@ -188,7 +188,8 @@ public sealed class TimerPills : IPlaceableOverlay
             if (!windows.TryGetValue(group, out var window))
             {
                 window = new TimerGroupWindow(group);
-                window.Moved += OnMoved;
+                window.Moved += OnMoved;   // speichert auch nach freiem Ziehen
+                OverlayDrag.Attach(window, allowed: () => !vm.IsLocked);
                 windows[group] = window;
             }
             window.Layout(group, pills, Menu, OnPressed);
@@ -242,7 +243,7 @@ public sealed class TimerPills : IPlaceableOverlay
         saveTimer.Start();
     }
 
-    /// <summary>Linksklick auf eine Pill tut nichts mehr: Verschieben läuft über den Platzierungsmodus.</summary>
+    /// <summary>Linksklick auf eine Pill tut nichts; Ziehen verschiebt die Gruppe (<see cref="OverlayDrag"/>).</summary>
     private void OnPressed(TimerGroupWindow window, PointerPressedEventArgs e)
     {
     }

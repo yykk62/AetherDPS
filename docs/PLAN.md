@@ -112,10 +112,11 @@ Astro-Seite in `web/`, statisch, über Cloudflare (Konto des Nutzers, Domain aet
 ## Phase 6: Bot-Radar (Idee vom 13.10.2026)
 Ziel: Bots an Farm-Spots erkennen und mit Beweisen melden. Das Tool liest nur passiv mit, es sendet nie etwas und meldet nie automatisch.
 - [ ] Mitschnitt von 5–10 Minuten an einem Bot-Spot (nach Phase 2)
-- [ ] Bewegungspakete finden: Positionen anderer Spieler und die eigene Position
+- [x] Bewegungspakete finden: Positionen anderer Spieler und die eigene Position (17.10.: `0x371A/B/C`, `0x3645`, `0x3802`)
 - [ ] Sichtradius aus dem Mitschnitt messen (wo Spieler erscheinen und verschwinden) und prüfen, ob es bei vielen Spielern eine Obergrenze gibt
-- [ ] Aufzeichnung je Spieler: Laufweg, Skill-Zeitpunkte, Anwesenheitsdauer
-- [ ] Bewertung: Wiederholung der Route, Streuung im Skill-Timing, Reaktionszeit auf Mob-Spawns, Dauer-Anwesenheit, synchrone Gruppen. „Sicher“ nur, wenn mehrere harte Merkmale zusammenkommen.
-- [ ] Verdachtsliste im Meter mit Namen zum Kopieren für die Meldung im Spiel
+- [x] Aufzeichnung je Spieler: Laufweg, Skill-Zeitpunkte, Anwesenheitsdauer (`Engine/Radar`, nur Vorschau-Builds)
+- [x] Bewertung: Wiederholung der Route, Halte am selben Punkt, Skill-Folge, Dauer-Anwesenheit, Zufallsname, gleiche Optik. „Sehr auffällig“ nur, wenn drei harte Merkmale zusammenkommen (`BotScore`)
+- [ ] Noch offen: Reaktionszeit auf Mob-Spawns, synchrone Gruppen (gleiche Bahn zur selben Zeit)
+- [x] Verdachtsliste im Meter mit Namen zum Kopieren für die Meldung im Spiel (Daevas → Bot-Radar, Live-Rangliste)
 - [ ] Beweis-Export für den NCSoft-Support: Name, Zeitraum, Ort, Laufweg als Grafik, Timing-Statistik
 - Mitschnitte und Exporte enthalten Spielernamen. Sie kommen nie ins Repo.

@@ -28,6 +28,11 @@ public sealed class MeterHost : IDisposable
 
         Pipeline = provider.GetRequiredService<IPacketService>();
         Recorder = provider.GetRequiredService<RingRecorder>();
+        provider.GetRequiredService<Radar.BotRadar>();   // hört ab dem ersten Paket mit
+        provider.GetRequiredService<PvpLog>();          // ebenso (lokale PvP-Bilanz)
+        provider.GetRequiredService<Currencies>();      // Startstand kommt nur beim Laden der Karte
+        provider.GetRequiredService<Commissions>();     // ebenso die Auftragsliste
+        provider.GetRequiredService<Replay.ReplayRecorder>();
     }
 
     public IPacketService Pipeline { get; }

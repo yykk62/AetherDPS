@@ -15,6 +15,8 @@ public sealed partial class PlayerRow(long playerId) : ObservableObject
     [ObservableProperty] private string className = "";
     [ObservableProperty] private string dps = "";
     [ObservableProperty] private string total = "";
+    /// <summary>Boss-DPS eines gespeicherten Laufs („–“ ohne Boss oder bei älteren Läufen).</summary>
+    [ObservableProperty] private string bossDps = "";
     [ObservableProperty] private string share = "";
     [ObservableProperty] private double barPercent;
     [ObservableProperty] private bool isUser;
@@ -40,6 +42,7 @@ public static class PlayerRows
             ClassIcon = ClassVisuals.Icon(p.ClassId),
             Dps = Format.CompactFixed(p.Dps) + "/s",
             Total = Format.CompactFixed(p.Damage),
+            BossDps = p.BossDps is double b ? Format.CompactFixed(b) + "/s" : "–",
             Share = Format.Percent(p.Share),
             BarPercent = top > 0 ? p.Damage * 100.0 / top : 0,
             IsUser = p.IsUser,

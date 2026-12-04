@@ -25,6 +25,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string screenshotText;
     [ObservableProperty] private string placementText;
     [ObservableProperty] private bool overlaysBySituation;
+    [ObservableProperty] private bool overlaysOnlyInGame;
+    [ObservableProperty] private bool overlaysFixed;
     [ObservableProperty] private bool isCapturingHotkey;
     [ObservableProperty] private string hotkeyError = "";
     [ObservableProperty] private double opacityPercent;
@@ -46,6 +48,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool discordPresence;
     [ObservableProperty] private bool discordPresenceNames;
     [ObservableProperty] private string presenceStatus = "";
+    [ObservableProperty] private bool communityData;
+    [ObservableProperty] private string communityStatus = "";
+    [ObservableProperty] private string communityLast = "";
+    [ObservableProperty] private string accountToken = "";
 
     public IReadOnlyList<LanguageOption> Languages { get; } =
     [
@@ -62,11 +68,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool CanSelfUpdate { get; } = AppUpdate.CanSelfUpdate;
 
     private readonly Engine.Community.DiscordPresence presence;
+    private readonly Engine.Community.CommunityData? community;
+
+    /// <summary>Community-Daten gibt es vorerst nur in Vorschau-Builds (eigener Update-Kanal).</summary>
+    public bool CommunityAvailable { get; }
 
     public SettingsViewModel(MeterSettings meter, IAppSettingsService upstream, UpdateService updates, Engine.Community.CommunityService community,
-        Engine.Community.DiscordPresence presence)
+        Engine.Community.DiscordPresence presence, Engine.Community.CommunityData? communityData = null)
     {
         this.meter = meter;
+        this.community = communityData;
+        CommunityAvailable = false;   // Server abgeschaltet (Projektende)
+        this.communityData = meter.CommunityData == true;
+        accountToken = meter.AccountToken ?? "";
+        if (communityData is not null)
+            communityData.Changed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshCommunity);
+        RefreshCommunity();
         this.presence = presence;
         discordPresence = meter.DiscordPresence;
         discordPresenceNames = meter.DiscordPresenceNames;
@@ -91,6 +108,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         screenshotText = meter.ScreenshotText;
         placementText = meter.PlacementText;
         overlaysBySituation = meter.OverlaysBySituation;
+        overlaysOnlyInGame = meter.OverlaysOnlyInGame;
+        overlaysFixed = meter.OverlaysFixed;
         opacityPercent = Math.Round(upstream.WindowOpacity * 100);
         partyOnly = meter.PartyOnly;
         hideName = upstream.IsNicknameHidden;
@@ -130,6 +149,45 @@ public sealed partial class SettingsViewModel : ObservableObject
         WebhookStatus = Loc.T("settings.webhook_testing");
         bool ok = await Engine.Community.DiscordWebhook.SendAsync(DiscordWebhook.Trim(), Loc.T("settings.webhook_test_message"));
         WebhookStatus = Loc.T(ok ? "settings.webhook_ok" : "settings.webhook_failed");
+    }
+
+    partial void OnCommunityDataChanged(bool value)
+    {
+        if (meter.CommunityData == value) return;
+        meter.CommunityData = value;
+        meter.Save();
+        if (value && community is not null) _ = community.FlushAsync();
+        RefreshCommunity();
+    }
+
+    /// <summary>App-Schlüssel des Kontos (aetherdps.com/konto → „App verbinden“): 43 Zeichen base64url, sonst leer.</summary>
+    partial void OnAccountTokenChanged(string value)
+    {
+        var token = value.Trim();
+        var stored = System.Text.RegularExpressions.Regex.IsMatch(token, "^[A-Za-z0-9_-]{43}$") ? token : token.Length == 0 ? null : meter.AccountToken;
+        if (stored == meter.AccountToken) return;
+        meter.AccountToken = stored;
+        meter.Save();
+    }
+
+    /// <summary>Stand der Community-Daten und die letzte Sendung genau so, wie sie rausging.</summary>
+    private void RefreshCommunity()
+    {
+        if (community is null) return;
+        var sent = community.Sent;
+        var last = sent.FirstOrDefault();
+        CommunityStatus = !CommunityData ? Loc.T("settings.community_off")
+            : last is null ? Loc.T("settings.community_none", community.Pending)
+            : Loc.T(last.Ok ? "settings.community_last_ok" : "settings.community_last_failed", last.At.ToString("t", Loc.Culture), last.Items, community.Pending);
+        CommunityLast = last?.Json ?? (community.Pending > 0 ? community.PendingJson() : "");
+    }
+
+    [RelayCommand]
+    private async Task SendCommunityNowAsync()
+    {
+        if (community is null) return;
+        await community.FlushAsync();
+        RefreshCommunity();
     }
 
     partial void OnUsageStatsChanged(bool value)
@@ -189,9 +247,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         meter.Save();
     }
 
+    partial void OnOverlaysOnlyInGameChanged(bool value)
+    {
+        meter.OverlaysOnlyInGame = value;
+        meter.Save();
+    }
+
     partial void OnOverlaysBySituationChanged(bool value)
     {
         meter.OverlaysBySituation = value;
+        meter.Save();
+    }
+
+    partial void OnOverlaysFixedChanged(bool value)
+    {
+        meter.OverlaysFixed = value;
         meter.Save();
     }
 

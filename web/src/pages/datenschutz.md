@@ -20,16 +20,14 @@ Die Seite liegt bei Cloudflare, Inc. (Cloudflare Workers). Beim Aufruf erhält C
 Die Seite setzt keine Cookies, nutzt keine Analyse- oder Werbedienste und lädt keine Schriften oder Skripte von fremden Servern. Alle Bilder liegen auf unserem eigenen Server, außer den Profilbildern und Icons auf „Mein Charakter“ (siehe unten).
 
 ### Speicher im Browser
-Die Checkliste speichert deine Charakternamen und Haken im Speicher deines Browsers (localStorage). Diese Daten verlassen deinen Browser nie und lassen sich über die Browser-Einstellungen löschen. „Mein Charakter“ speichert dort Name und Server deines Charakters (siehe unten). Das Speichern ist für die von dir gewünschte Funktion unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+Die Checkliste speichert deine Charakternamen und Haken im Speicher deines Browsers (localStorage). Diese Daten verlassen deinen Browser nie und lassen sich über die Browser-Einstellungen löschen. „Mein Charakter“ speichert dort Name und Server deines Charakters und dessen höchste Itemstufe und Kampfkraft des Tages (siehe unten). Das Speichern ist für die von dir gewünschte Funktion unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
 
-### Mein Charakter
-Auf der Seite „Mein Charakter“ wählst du einmal Charaktername und EU-Server; beides liegt nur im localStorage deines Browsers und lässt sich mit „Trennen“ löschen. Bei jedem Besuch der Seite fragt dein Browser damit unseren Server bei Cloudflare ab, und der fragt bei NCSOFT (api-search.plaync.com, aion2.plaync.com) die öffentlichen Profildaten ab, die NCSOFT auch auf aion2.plaync.com zeigt (Stufe, Ausrüstung, Werte, Daevanion, Titel, Skills). Übertragen werden nur Name und Server. Das Ergebnis hält der Server höchstens eine Stunde im Cache, an NCSOFT geht höchstens eine Anfrage pro Sekunde. Gegen Missbrauch sind je IP-Adresse höchstens 10 Abrufe pro Minute möglich; die IP-Adresse dient dafür nur kurz im Arbeitsspeicher als Schlüssel und wird nicht gespeichert, protokolliert wird nichts. Profilbild, Item- und Skill-Icons lädt dein Browser direkt von NCSOFT (assets.playnccdn.com, profileimg.plaync.com, ohne Referrer); NCSOFT erhält dabei technisch bedingt deine IP-Adresse. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (von dir gewünschte Anzeige öffentlich abrufbarer Spieldaten), für den Speicher im Browser § 25 Abs. 2 Nr. 2 TDDDG. Der Quellcode des Servers ist öffentlich: <https://github.com/yykk62/AetherDPS/tree/main/server>
 
 ### E-Mail
 Schreibst du an eine Adresse unter aetherdps.com, nimmt Cloudflare (Email Routing) die Nachricht an und leitet sie an ein Postfach bei Google (Gmail) weiter. Wir nutzen deine Nachricht und Adresse nur, um zu antworten, und löschen sie, wenn sie nicht mehr gebraucht werden. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Beantwortung deiner Anfrage). Datenschutzhinweise von Google: <https://policies.google.com/privacy>
 
 ### Externe Links
-Links zu GitHub, YouTube, Twitch, Wakayashi oder QuestLog.gg sind normale Links. Erst wenn du sie anklickst, wird die jeweilige Seite geladen.
+Links zu GitHub, YouTube, Twitch oder Wakayashi sind normale Links. Erst wenn du sie anklickst, wird die jeweilige Seite geladen.
 
 ## 3. Die App AetherDPS
 
@@ -56,16 +54,6 @@ Schaltest du unter Einstellungen → Datenschutz „Im Discord-Profil anzeigen�
 ### g) Empfänger
 Nutzungszahl und Fehlerberichte verarbeitet ein Server bei Cloudflare, Inc. als Auftragsverarbeiter. Die IP-Adresse wird nicht gespeichert; gegen Spam merkt sich der Server bis Tagesende nur einen gekürzten Hash mit täglich neuem Zufallswert. Der Quellcode des Servers ist öffentlich: <https://github.com/yykk62/AetherDPS/tree/main/server>
 
-## 3a. Discord-Server und Discord-Bot
-
-Unser Discord-Server und der Bot „AetherDPS“ laufen über Discord (Discord Inc., USA); dort gilt zusätzlich die Datenschutzerklärung von Discord: <https://discord.com/privacy>. Der Bot ist ein Programm auf unserem Server bei Cloudflare und bekommt von Discord nur die Befehle, die du selbst auslöst (mit deiner Discord-Nutzer-ID, deinen Rollen auf unserem Server und den Angaben im Befehl).
-
-- **Rollen-Knöpfe:** Der Bot gibt oder nimmt dir die gewählte Rolle auf unserem Server. Gespeichert wird dabei nichts außerhalb von Discord.
-- **/charakter, /vergleich, Rechtsklick „AION-Charakter“:** Wie bei „Mein Charakter“ (siehe oben) gehen Charaktername und Server an NCSOFT, das Ergebnis liegt höchstens eine Stunde im Cache. Je Discord-Nutzer sind höchstens 6 Abfragen pro Minute möglich; die Nutzer-ID dient dafür nur kurz im Arbeitsspeicher als Schlüssel.
-- **/ich verknüpfen:** Wir speichern deine Discord-Nutzer-ID zusammen mit Charaktername und Server, damit `/charakter` ohne Angaben funktioniert und andere deinen Charakter per Rechtsklick auf dich sehen können. Auf unserem Server setzt der Bot dabei deine Klassen-Rolle. `/ich lösen` löscht die Verknüpfung sofort. Rechtsgrundlage: Einwilligung (Art. 6 Abs. 1 lit. a DSGVO).
-- **Automatische Beiträge:** Alle 15 Minuten liest der Bot die öffentlichen Neuigkeiten von aion2.plaync.com und die Versionen auf GitHub und postet neue Beiträge. Dabei werden keine Daten von dir übertragen.
-
-Protokolliert wird nichts. Der Quellcode des Bots ist öffentlich: <https://github.com/yykk62/AetherDPS/tree/main/discord-bot>
 
 ## 4. Deine Rechte
 

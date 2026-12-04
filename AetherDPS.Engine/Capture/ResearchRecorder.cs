@@ -48,6 +48,9 @@ public sealed class ResearchRecorder
     public long Bytes { get; private set; }
     public ResearchStep? CurrentStep => IsRecording && StepIndex < Steps.Count ? Steps[StepIndex] : null;
 
+    /// <summary>Zahl der freien Marken (F8 während der Testaufnahme).</summary>
+    public int FreeMarks { get; private set; }
+
     public event EventHandler? Changed;
 
     public string Start(string directory, string appVersion)
@@ -64,6 +67,7 @@ public sealed class ResearchRecorder
             writer.WriteLine("# Enthält Namen von Spielern – nicht öffentlich teilen.");
             StartedAt = DateTime.Now;
             StepIndex = 0;
+            FreeMarks = 0;
             Bytes = 0;
         }
         Mark("start", "begonnen", "");
@@ -78,6 +82,24 @@ public sealed class ResearchRecorder
         StepIndex++;
         if (StepIndex >= Steps.Count) Stop();
         else Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Freie Marke ohne festen Schritt (F8 während der Testaufnahme, z. B. nach „Quest angenommen“ oder „Rolle benutzt“).
+    /// Schlüssel <c>f8_1</c>, <c>f8_2</c> …, damit die Auswertung jeden Abschnitt einzeln zeigt. Gibt die Nummer zurück.
+    /// </summary>
+    /// <summary>Marke für eine Aufgabe von außen (Paket-ABC): <c># MARK|…|schlüssel|erledigt/übersprungen|text</c>.</summary>
+    public void MarkStep(string key, bool done, string text = "")
+    {
+        if (IsRecording) Mark(key, done ? "erledigt" : "übersprungen", text);
+    }
+
+    public int AddMark()
+    {
+        if (!IsRecording) return 0;
+        int n = ++FreeMarks;
+        Mark($"f8_{n}", "marke", "");
+        return n;
     }
 
     public void Stop()
@@ -125,7 +147,7 @@ public sealed class ResearchRecorder
     /// <summary>Marken aus einem Mitschnitt lesen (für die Auswertung).</summary>
     public static IEnumerable<(DateTime At, string Key, string Result, string Text)> ReadMarks(string path)
     {
-        foreach (var line in File.ReadLines(path))
+        foreach (var line in CaptureFile.Lines(path))
         {
             if (!line.StartsWith("# MARK|", StringComparison.Ordinal)) continue;
             var parts = line.Split('|');

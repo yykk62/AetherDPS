@@ -2,94 +2,265 @@
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
 import { t } from '../../i18n';
-import { pets, PET_CATEGORIES } from '../../lib/gamedata';
+import { pets, petSpawns, PET_CATEGORIES } from '../../lib/gamedata';
 
-const list = pets();
-const groups = [...new Set(list.map((p) => p.group).filter(Boolean))];
-// Lange Listen kürzen; die Suche findet trotzdem alle Gebiete und Monster.
-const short = (items: string[], n = 3) => items.slice(0, n).join(', ') + (items.length > n ? ` ${t('db.more', items.length - n)}` : '');
+const spawns = petSpawns();
+const list = pets().map((p) => ({
+  ...p,
+  // Karten, auf denen das Pet vorkommt: aus den Gebieten und den Spawnpunkten
+  maps: [...new Set([...p.groups, ...Object.keys(spawns[p.id] ?? {})])],
+}));
+const detail = Object.fromEntries(list.map((p) => [p.id, { n: p.name, c: p.category, r: p.regions, m: p.monsters, maps: p.maps }]));
+const short = (items: string[], n = 2) => items.slice(0, n).join(', ') + (items.length > n ? ` ${t('db.more', items.length - n)}` : '');
+const MAP_NAMES: Record<string, string> = { verteron: 'Verteron', altgard: 'Altgard', abyss: 'Abyss' };
 ---
-<Base title={t('db.pets')} description="Alle Pets in AION 2 mit Gattung, Gebiet und dem Monster, das die Seele droppt.">
-  <div class="wrap">
-    <PageHead image="/img/pets.webp" eyebrow={t('db.title')} title={t('db.pets')} lead={t('db.petsText')}>
-      <p class="muted small">In der App siehst du zusätzlich deine Stufe je Pet und das Pet-Radar mit den fehlenden Pets in deiner Nähe.</p>
-    </PageHead>
+<Base title={t('db.pets')} description="Alle Pets in AION 2 mit Fundort auf der Karte, Gattung und dem Monster, das die Seele droppt.">
+  <PageHead image="/img/pets.webp" title={t('db.pets')} lead={t('db.petsLead')} back={{ href: '/datenbank', label: t('db.title') }} />
 
+  <div class="wrap">
     <div class="filters">
-      <input type="search" id="q" placeholder={t('common.search')} aria-label={t('common.search')} />
-      <div class="tabs" id="cats">
-        <button aria-selected="true" data-cat="">{t('common.all')}</button>
+      <div class="seg" role="group" aria-label={t('world.faction')} id="faction">
+        <button type="button" data-faction="elyos">{t('world.elyos')}</button>
+        <button type="button" data-faction="asmodian">{t('world.asmodian')}</button>
+        <button type="button" data-faction="abyss">{t('world.abyss')}</button>
+      </div>
+      <input type="search" id="q" placeholder={t('db.petSearch')} aria-label={t('common.search')} />
+      <div class="cats" id="cats">
+        <button type="button" aria-pressed="true" data-cat="">{t('common.all')}</button>
         {Object.entries(PET_CATEGORIES).map(([key, c]) => (
-          <button aria-selected="false" data-cat={key} style={`--c:${c.color}`}><span class="dot"></span>{c.name}</button>
+          <button type="button" aria-pressed="false" data-cat={key} style={`--c:${c.color}`}><span class="dot"></span>{c.name}</button>
         ))}
       </div>
-      <select id="group" aria-label={t('db.region')}>
-        <option value="">{t('common.all')}</option>
-        {groups.map((g) => <option>{g}</option>)}
-      </select>
-      <span class="muted small" id="count">{t('db.petCount', list.length)}</span>
     </div>
 
-    <div class="pets">
-      {list.map((p) => {
-        const c = PET_CATEGORIES[p.category];
-        return (
-          <article class="pet card" data-cat={p.category} data-group={p.group}
-            data-search={[p.name, ...p.regions, ...p.monsters].join(' ').toLowerCase()} style={`--c:${c?.color ?? '#888'}`}>
-            <img src={`/gen/pets/${p.id}.png`} alt="" width="72" height="72" loading="lazy" />
+    <div class="layout">
+      <div class="list-col fade-scroll">
+        <p class="count small muted" id="count"></p>
+        <ul class="pets" id="pets">
+          {list.map((p) => {
+            const c = PET_CATEGORIES[p.category];
+            return (
+              <li>
+                <button type="button" class="pet" data-id={p.id} data-cat={p.category} data-maps={p.maps.join(' ')}
+                  data-search={[p.name, ...p.regions, ...p.monsters].join(' ').toLowerCase()} style={`--c:${c?.color ?? '#888'}`}>
+                  <img src={`/gen/pets/${p.id}.png`} alt="" width="48" height="48" loading="lazy" />
+                  <span class="pet-text">
+                    <strong>{p.name}</strong>
+                    <span class="small"><span class="cat">{c?.name ?? p.category}</span>{p.regions.length > 0 && <span class="muted"> · {short(p.regions)}</span>}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p class="none muted" id="none" hidden>{t('db.petNone')}</p>
+      </div>
+
+      <div class="map-col">
+        <div class="map-box" id="map-box">
+          <canvas id="map" aria-label={t('world.mapLabel')}></canvas>
+          <div class="map-zoom"><button type="button" data-zoom="in" aria-label={t('world.zoomIn')}>+</button><button type="button" data-zoom="out" aria-label={t('world.zoomOut')}>−</button><button type="button" data-zoom="fit" aria-label={t('world.fit')}>⤢</button></div>
+          <p class="map-empty" id="map-note" hidden></p>
+        </div>
+
+        <article class="detail" id="detail" hidden>
+          <header>
+            <img id="d-img" src="" alt="" width="64" height="64" />
             <div>
-              <h3>{p.name}</h3>
-              <div class="meta"><span class="cat">{c?.name ?? p.category}</span>{p.group && <span class="muted"> · {p.group}</span>}</div>
-              {p.regions.length > 0 && <p class="small">{short(p.regions)}</p>}
-              {p.monsters.length > 0 && <p class="small muted">{t('db.dropsFrom')}: {short(p.monsters)}</p>}
+              <h2 id="d-name"></h2>
+              <p class="small"><span class="dot" id="d-dot"></span> <span id="d-cat"></span> <span class="muted" id="d-maps"></span></p>
             </div>
-          </article>
-        );
-      })}
+          </header>
+          <dl>
+            <div><dt>{t('db.regions')}</dt><dd id="d-regions"></dd></div>
+            <div><dt>{t('db.dropsFrom')}</dt><dd id="d-monsters"></dd></div>
+            <div>
+              <dt>{t('db.levels')}</dt>
+              <dd>
+                <ol class="levels">
+                  <li><strong>{t('db.level', 1)}</strong><span>{t('db.souls', 5)}</span></li>
+                  <li><strong>{t('db.level', 2)}</strong><span>{t('db.souls', 30)}</span></li>
+                  <li><strong>{t('db.level', 3)}</strong><span>{t('db.souls', 105)}</span></li>
+                </ol>
+                <p class="small muted">{t('db.levelsNote')}</p>
+              </dd>
+            </div>
+          </dl>
+        </article>
+        <p class="pick-hint muted" id="pick-hint">{t('db.petPick')}</p>
+      </div>
     </div>
+    <p class="muted small app-note">{t('db.petsAppHint')}</p>
   </div>
+  <script type="application/json" id="pet-data" set:html={JSON.stringify({ pets: detail, cats: PET_CATEGORIES, mapNames: MAP_NAMES })} />
 </Base>
 
 <script>
   import { t } from '../../i18n';
-  const q = document.getElementById('q') as HTMLInputElement;
-  const group = document.getElementById('group') as HTMLSelectElement;
-  const count = document.getElementById('count')!;
-  const cards = [...document.querySelectorAll<HTMLElement>('.pet')];
-  const catButtons = [...document.querySelectorAll<HTMLButtonElement>('#cats button')];
-  let cat = '';
+  import { WorldMap, loadWorld, loadFaction, saveFaction, FACTION_MAP, type Faction, type MapPoint } from '../../lib/worldmap';
 
-  function apply() {
+  interface PetInfo { n: string; c: string; r: string[]; m: string[]; maps: string[] }
+  const { pets, cats, mapNames } = JSON.parse(document.getElementById('pet-data')!.textContent!) as {
+    pets: Record<string, PetInfo>; cats: Record<string, { name: string; color: string }>; mapNames: Record<string, string>;
+  };
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const q = $<HTMLInputElement>('q');
+  const rows = [...document.querySelectorAll<HTMLButtonElement>('.pet')];
+  const catButtons = [...document.querySelectorAll<HTMLButtonElement>('#cats button')];
+  const factionButtons = [...document.querySelectorAll<HTMLButtonElement>('#faction button')];
+  const map = new WorldMap($<HTMLCanvasElement>('map'));
+  const note = $('map-note');
+
+  let faction: Faction = loadFaction();
+  let cat = '';
+  let selected: string | null = new URLSearchParams(location.search).get('pet');
+  if (selected && pets[selected] && !pets[selected].maps.includes(FACTION_MAP[faction])) {
+    const other = (Object.keys(FACTION_MAP) as Faction[]).find((f) => pets[selected!].maps.includes(FACTION_MAP[f]));
+    if (other) faction = other;
+  }
+  const world = loadWorld();
+
+  const visible = () => rows.filter((r) => !r.parentElement!.hidden);
+
+  function filter() {
     const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const key = FACTION_MAP[faction];
     let n = 0;
-    for (const el of cards) {
-      const show = (!cat || el.dataset.cat === cat) && (!group.value || el.dataset.group === group.value)
-        && words.every((w) => el.dataset.search!.includes(w));
-      el.hidden = !show;
+    for (const el of rows) {
+      const maps = el.dataset.maps!.split(' ').filter(Boolean);
+      const show = (!maps.length || maps.includes(key)) && (!cat || el.dataset.cat === cat) && words.every((w) => el.dataset.search!.includes(w));
+      el.parentElement!.hidden = !show;
       if (show) n++;
     }
-    count.textContent = t('db.petCount', n);
+    $('count').textContent = t('db.petCountIn', n, factionButtons.find((b) => b.dataset.faction === faction)?.textContent ?? '');
+    $('none').hidden = n > 0;
   }
+
+  async function drawMap(fit: boolean) {
+    const data = await world;
+    const key = FACTION_MAP[faction];
+    const def = data.maps.find((m) => m.key === key)!;
+    if (fit || map.key !== key) map.setMap(def);
+    const points: MapPoint[] = [];
+    // alle sichtbaren Pets leise, das gewählte kräftig
+    for (const el of visible()) {
+      const id = el.dataset.id!;
+      if (id === selected) continue;
+      const color = cats[pets[id].c]?.color ?? '#888';
+      for (const [x, y] of data.pets[id]?.[key] ?? []) points.push({ x, y, r: selected ? 2 : 2.5, color: color + (selected ? '40' : '80'), title: pets[id].n, data: id });
+    }
+    const mine: MapPoint[] = [];
+    if (selected && pets[selected]) {
+      const color = cats[pets[selected].c]?.color ?? '#888';
+      for (const [x, y] of data.pets[selected]?.[key] ?? []) mine.push({ x, y, r: 7, color, strong: true, title: pets[selected].n, data: selected });
+    }
+    map.setPoints([...points, ...mine]);
+    if (selected && fit) map.fitPoints(mine);
+    note.hidden = !selected || mine.length > 0;
+    note.textContent = selected ? t('db.petNoSpawns') : '';
+  }
+
+  function select(id: string | null, scroll = false) {
+    selected = id;
+    for (const r of rows) r.setAttribute('aria-pressed', String(r.dataset.id === id));
+    const p = id ? pets[id] : null;
+    $('detail').hidden = !p;
+    $('pick-hint').hidden = !!p;
+    const url = new URL(location.href);
+    if (p) url.searchParams.set('pet', id!); else url.searchParams.delete('pet');
+    history.replaceState(null, '', url);
+    if (p) {
+      ($('d-img') as HTMLImageElement).src = `/gen/pets/${id}.png`;
+      $('d-name').textContent = p.n;
+      $('d-dot').style.setProperty('--c', cats[p.c]?.color ?? '#888');
+      $('d-cat').textContent = cats[p.c]?.name ?? p.c;
+      $('d-maps').textContent = p.maps.length ? `· ${p.maps.map((m) => mapNames[m] ?? m).join(', ')}` : '';
+      $('d-regions').textContent = p.r.join(', ') || t('common.unknown');
+      $('d-monsters').textContent = p.m.join(', ') || t('common.unknown');
+      if (scroll && matchMedia('(max-width: 900px)').matches) $('map-box').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    void drawMap(true);
+  }
+
+  for (const r of rows) r.addEventListener('click', () => select(r.dataset.id === selected ? null : r.dataset.id!, true));
+  map.onPick = (p) => { if (p?.data) { select(String(p.data)); document.querySelector(`.pet[data-id="${p.data}"]`)?.scrollIntoView({ block: 'nearest' }); } };
   for (const b of catButtons)
     b.addEventListener('click', () => {
       cat = b.dataset.cat!;
-      for (const x of catButtons) x.setAttribute('aria-selected', String(x === b));
-      apply();
+      for (const x of catButtons) x.setAttribute('aria-pressed', String(x === b));
+      filter(); void drawMap(false);
     });
-  q.addEventListener('input', apply);
-  group.addEventListener('change', apply);
+  function setFaction(f: Faction) {
+    faction = f;
+    saveFaction(f);
+    for (const b of factionButtons) b.setAttribute('aria-pressed', String(b.dataset.faction === f));
+    if (selected && !pets[selected]?.maps.includes(FACTION_MAP[f])) select(null);
+    filter(); void drawMap(true);
+  }
+  for (const b of factionButtons) b.addEventListener('click', () => setFaction(b.dataset.faction as Faction));
+  q.addEventListener('input', () => { filter(); void drawMap(false); });
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-zoom]'))
+    b.addEventListener('click', () => (b.dataset.zoom === 'fit' ? (selected ? drawMap(true) : map.fitTiles()) : map.zoomBy(b.dataset.zoom === 'in' ? 1.5 : 1 / 1.5)));
+
+  setFaction(faction);
+  select(selected && pets[selected] ? selected : null);
+  const chosen = document.querySelector<HTMLElement>('.pet[aria-pressed="true"]');
+  if (chosen && matchMedia('(min-width: 901px)').matches) chosen.scrollIntoView({ block: 'center' });
+  window.scrollTo(0, 0);
 </script>
 
 <style>
-  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 20px; }
-  .filters .tabs { margin: 0; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 18px; }
   .filters input { flex: 1 1 220px; }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; }
-  .pets { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
-  .pet { display: flex; gap: 14px; align-items: flex-start; border-left: 3px solid var(--c); }
-  .pet img { width: 72px; height: 72px; border-radius: 10px; background: var(--bg-2); flex: none; object-fit: contain; }
-  .pet h3 { margin: 0; font-size: 1rem; }
-  .pet p { margin: 4px 0 0; color: var(--soft); }
-  .pet .cat { color: var(--c); font-weight: 600; font-size: 0.85rem; }
-  .meta { font-size: 0.85rem; }
+  .cats { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cats button {
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: var(--r-ctl); cursor: pointer; min-height: 38px;
+    background: transparent; border: 1px solid var(--line); color: var(--text-2);
+  }
+  .cats button:hover { color: var(--parch-50); border-color: var(--stone-500); }
+  .cats button[aria-pressed='true'] { background: var(--raised); color: var(--parch-50); border-color: var(--stone-500); }
+
+  .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .list-col { max-height: calc(100vh - 110px); overflow-y: auto; position: sticky; top: 84px; padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--stone-600) transparent; }
+  .map-col { position: sticky; top: 84px; display: grid; gap: 16px; }
+  .map-box { height: clamp(380px, 58vh, 640px); }
+  .count { margin: 0 0 6px; }
+
+  .pets { list-style: none; margin: 0; padding: 0; }
+  .pet {
+    display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; cursor: pointer;
+    padding: 8px 10px; border: 0; border-left: 3px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--text);
+  }
+  .pet:hover { background: rgba(255, 255, 255, 0.04); }
+  .pet[aria-pressed='true'] { background: var(--stone-800); border-left-color: var(--c); }
+  .pet img { width: 48px; height: 48px; border-radius: 8px; background: var(--well); object-fit: contain; flex: none; }
+  .pet-text { display: grid; min-width: 0; line-height: 1.3; }
+  .pet-text strong { font-weight: 600; }
+  .pet-text .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat { color: var(--c); font-weight: 600; }
+
+  .detail { border-top: 1px solid var(--line); padding-top: 16px; }
+  .detail header { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; }
+  .detail header img { width: 64px; height: 64px; border-radius: 10px; background: var(--well); object-fit: contain; }
+  .detail h2 { margin: 0 0 2px; }
+  .detail header p { margin: 0; display: flex; align-items: center; gap: 6px; }
+  #d-dot { --c: var(--muted); }
+  .detail dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px 28px; }
+  .detail dt { color: var(--muted); font-size: 0.88rem; margin-bottom: 2px; }
+  .detail dd { margin: 0; color: var(--text-2); }
+  .levels { list-style: none; margin: 0 0 6px; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+  .levels li { display: grid; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); line-height: 1.3; }
+  .levels strong { color: var(--parch-50); }
+  .levels span { font-size: 0.88rem; }
+  .pick-hint { margin: 0; }
+  .app-note { margin-top: 32px; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .map-col { position: static; order: -1; }
+    .map-box { scroll-margin-top: 72px; }
+    .list-col { position: static; max-height: none; overflow: visible; padding: 0; -webkit-mask-image: none; mask-image: none; }
+    .pet { padding-left: 0; }
+    .map-box { height: 56vh; }
+  }
 </style>

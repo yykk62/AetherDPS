@@ -8,9 +8,11 @@
     "prebuild": "node scripts/sync-assets.mjs",
     "build": "astro build",
     "preview": "astro preview",
-    "deploy": "npm run build && npx --prefix ../server wrangler deploy"
+    "deploy": "npm run build && npx wrangler deploy"
   },
   "dependencies": {
+    "@fontsource/barlow": "^5.2.6",
+    "@fontsource/barlow-semi-condensed": "^5.2.6",
     "astro": "7.3.8"
   }
 }

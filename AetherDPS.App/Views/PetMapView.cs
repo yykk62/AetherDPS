@@ -370,7 +370,7 @@ public sealed class PetMapView : Control
         }
     }
 
-    private static Bitmap?[,] Tiles(PetMap map)
+    internal static Bitmap?[,] Tiles(PetMap map)
     {
         if (TileCache.TryGetValue(map.Key, out var cached)) return cached;
         var tiles = new Bitmap?[map.Grid, map.Grid];

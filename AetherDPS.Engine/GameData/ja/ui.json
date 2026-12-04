@@ -7,7 +7,11 @@
       "ariaDps": "DPSを表示中",
       "ariaDamage": "総ダメージを表示中",
       "both": "両方",
-      "ariaBoth": "DPSと総ダメージを表示中"
+      "ariaBoth": "DPSと総ダメージを表示中",
+      "hps": "HPS",
+      "totalHeal": "HEAL",
+      "ariaHps": "秒間回復量を表示中",
+      "ariaHeal": "総回復量を表示中"
     }
   },
   "details": {
@@ -113,8 +117,11 @@
       "multiHitDamage": "多段ヒットのダメージ",
       "multiHitHits": "多段ヒット",
       "maxHp": "最大HP",
+      "damageReceived": "被ダメージ",
       "deaths": "死亡回数",
-      "peakDps": "最大DPS（5秒）"
+      "avgDps": "平均DPS",
+      "peakDps": "最大DPS",
+      "peakDpsTip": "戦闘中の任意の5秒間で最も高いDPS"
     },
     "titleFor": "対象",
     "titleVs": "対",
@@ -166,6 +173,20 @@
       }
     },
     "fightTimeline": "戦闘タイムライン",
+    "replay": {
+      "label": "リプレイ",
+      "title": "リプレイ",
+      "play": "リプレイを再生",
+      "pause": "一時停止",
+      "speed": "再生速度",
+      "position": "リプレイの位置",
+      "positionText": "{at} / {total}",
+      "exit": "リプレイを終了（戦闘全体を表示）",
+      "wholeFightNote": "被ダメージ、最小 / 最大、バフ持続率は戦闘全体の値です。",
+      "moreSkills": "他 {n} 件、一時停止で表示",
+      "noHealTiming": "この戦闘の回復には時刻がありません（旧バージョンで保存）。戦闘全体の値を表示します。",
+      "unavailable": "この戦闘はヒット時刻なしで保存されたため、リプレイできません"
+    },
     "casts": "詠唱",
     "resize": "ドラッグでサイズ変更",
     "healTimingNote": "この戦闘には回復のタイミングがありません（古いバージョンで記録）。",
@@ -248,22 +269,30 @@
       "dps": "DPS"
     },
     "showPing": "pingを表示",
+    "showOdyle": "オードエネルギーを表示",
+    "odyleEnergy": "オードエネルギー",
     "showTtk": "撃破時間の予測を表示",
+    "showHealModes": "DPS/DMGボタンに回復量を含める",
     "showTotalDps": "パーティ合計を表示",
     "roundDps": "DPSを千単位で表示 (13k)",
     "showDpsSuffix": "DPSに /s を付ける",
     "autoHideMeter": "AION2が非アクティブのとき隠す",
+    "hideWhenGameClosed": "AION2が閉じているときは隠す",
     "showSuspendBtn": "キャプチャ一時停止ボタンを表示",
     "showLockBtn": "クリック透過ロックボタンを表示",
     "playerLimit": {
       "label": "表示する最大プレイヤー数"
     },
+    "partyPresence": "パーティーのA2Tools利用者を表示",
+    "shareBossTimers": "フィールドボスのタイマーを共有",
     "debugLogging": "デバッグログ",
     "quit": "終了",
     "discord": {
       "title": "Discord",
       "activity": "Discord にプレイ中の内容を表示",
-      "activityHint": "AION2 の起動中、Discord のステータスにキャラクター名、クラス、レベル、サーバー、戦闘中のボスを表示します。このパソコンの Discord アプリ経由で表示され、アカウントは不要です。"
+      "activityHint": "AION2 の起動中、Discord のステータスにキャラクター名、クラス、レベル、サーバー、戦闘中のボスを表示します。このパソコンの Discord アプリ経由で表示され、アカウントは不要です。 Discord に表示する数値を選ぶと、戦闘力または装備スコアも表示します。",
+      "stat": "Discord に表示する数値",
+      "statHint": "Discord のステータスでレベルの後に表示する数値です。"
     },
     "streamOverlay": {
       "title": "配信",
@@ -285,6 +314,14 @@
       "displayNamePlaceholder": "キャラクター名"
     },
     "version": "バージョン",
+    "update": {
+      "check": "アップデートを確認",
+      "checking": "確認中…",
+      "current": "最新です",
+      "installing": "アップデート中…",
+      "available": "{version} が出ています",
+      "failed": "確認できませんでした。後でもう一度お試しください。"
+    },
     "theme": {
       "label": "カラーテーマ",
       "options": {
@@ -328,11 +365,16 @@
     "windowOpacity": {
       "label": "背景の不透明度"
     },
+    "titleOpacity": {
+      "label": "タイトルバーの不透明度"
+    },
     "meterOpacity": {
       "label": "バーの不透明度"
     },
     "barPreview": "プレビュー",
-    "meterSaturation": {"label": "バーの色の濃さ"},
+    "meterSaturation": {
+      "label": "バーの色の濃さ"
+    },
     "bossNameSize": {
       "label": "タイトルの大きさ"
     },
@@ -370,8 +412,13 @@
       "reload": "データを再読み込み",
       "toggle": "ウィンドウの表示/非表示",
       "pressKeys": "キーを押してください...",
-      "needModifiers": "修飾キーが2つ以上必要です",
-      "lock": "オーバーレイのロック/解除"
+      "tooManyKeys": "キーは3つまで",
+      "plugins": "プラグインのウィンドウを呼び戻す",
+      "notSet": "未設定",
+      "restoreDefaults": "初期設定に戻す",
+      "hint": "キーバインドをクリックし、1〜3個のキーを押してください。Escでキャンセル。",
+      "lock": "オーバーレイのロック/解除",
+      "openDesktop": "デスクトップのショートカット"
     },
     "defaultMeterMode": {
       "label": "起動時のターゲットモード"
@@ -420,6 +467,7 @@
     },
     "debugLoggingLocked": "パケットログがオンの間はオンのままです。パケットログの解析にはデバッグログが必要です。",
     "tips": {
+      "showOdyle": "メーターの下に、ゲームと同じ形式でオードエネルギーを表示します: 基本 (+チャージ)。ログイン時、サーバー移動後、エネルギーの変化時に更新されます。それまでは (メーターの再起動後など)、最後に確認した値が薄く表示されます。",
       "characterName": "どの行が自分かをメーターが判別するためのゲーム内の名前とIDです。通常は自動で見つかります。",
       "device": "メーターがゲームの通信を読み取るネットワーク接続です。自動検出で見つかります。VPN使用時は手動で選んでください。",
       "lockedPort": "ゲームが見つかったアダプターとポートです。",
@@ -429,11 +477,13 @@
       "autoHideMeter": "別のウィンドウがゲームの前にあるとメーターが消え、ゲームに戻ると再び表示されます。",
       "detailsMonitor": "選んだディスプレイで詳細ウィンドウを開き、そこに表示し続けます。",
       "showTtk": "戦闘タイマーの横に、ボス戦全体にかかる時間の予測を表示します。",
+      "showHealModes": "メーターのDPS/DMGボタンで、秒間回復量と総回復量にも切り替えられます。",
       "showTotalDps": "行の下に、パーティ全体のDPSとダメージを示すバーを表示します。",
       "roundDps": "13,412 は 13k と表示されます。",
       "showSuspendBtn": "押すとゲーム通信の読み取りを止め、もう一度押すと再開するボタンをメーターに表示します。",
       "showLockBtn": "メーターがマウスを無視し、クリックがゲームに届くようにするボタンです。",
       "windowOpacity": "メーター背景の透け具合です。バーと文字はそのままです。",
+      "titleOpacity": "メーターのタイトルバーの透け具合を、下の背景とは別に設定します。動かすまでは背景の不透明度に合わせます。",
       "meterOpacity": "色付きのダメージバーの不透明度です。",
       "meterSaturation": "バーの色の強さです。下げると柔らかく、上げるとより鮮やかになります。",
       "bossNameSize": "バーの上にあるボスまたはターゲット名の大きさです。",
@@ -443,10 +493,15 @@
       "trainingMode": "トレーニングモードで詳細ウィンドウに表示するかかしです：すべてまとめて、または一番多く攻撃した1体だけ。",
       "allTargetsWindow": "全ターゲットモードで、最後のヒットからこの時間内に攻撃したすべての対象を合計します。",
       "updateRate": "メーターの数値を更新する間隔です。速いほどダメージが早く表示されますが、CPU 使用量が増えます。",
+      "partyPresence": "A2Toolsを使うパーティーメンバーにはあなたの名前の横に小さなA2タグが見え、あなたにも相手のタグが見えます。A2Toolsを使うパーティーメンバーなら誰でも見えるため、外部メーターを使っていることが分かります。送るのはキャラクター名とサーバーのハッシュだけです。",
+      "shareBossTimers": "a2tools.app（と提携サイト Aion 2 Timers）を通じてフィールドボスのタイマーを他のプレイヤーと共有します：マップを開いたときのボスと、討伐を見たフィールドボスと、戦闘中のボスのHP。送信するのはサーバー、ボス、時刻、HPだけです。",
       "debugLogging": "開発者が問題を調べるための診断ログを書き出します。",
       "saveRawPackets": "バグ報告用にゲームの生の通信を記録します。デバッグログも一緒にオンになります。",
       "globalHotkeys": "下のキーはゲームが前面にあるときも使えます。オフにすると、ほかのプログラムがこれらのキーを使えます。Linux ではデスクトップがキーを登録し、承認を求めることがあります。",
-      "pluginDevMode": "このPCのフォルダーからプラグインを読み込み、作成やテストに使います。審査されていないので、信頼できるものだけを読み込んでください。"
+      "pluginDevMode": "このPCのフォルダーからプラグインを読み込み、作成やテストに使います。審査されていないので、信頼できるものだけを読み込んでください。",
+      "showMeter": "オフ：プラグインだけが表示されます。メーターはバックグラウンドで戦闘の記録とアップロードを続けます。ここ、表示/非表示のホットキー、またはプラグインウィンドウのメーターボタンで元に戻せます。",
+      "clearOnZone": "ゾーンが変わったあと、最後の戦闘をメーターから消すタイミング。どの戦闘も履歴には残ります。",
+      "hideWhenGameClosed": "ゲームが起動していない間はメーターを隠し、起動すると再び表示します。"
     },
     "globalHotkeys": "キー操作を使う",
     "hotkeyConsent": {
@@ -458,6 +513,8 @@
     },
     "keybindTaken": "ほかのプログラムがすでにこのキーを使っています。別のキーを選んでください。",
     "keybindShared": "別の操作がこのキーを使っています。別のキーを選んでください。",
+    "keybindUnset": "デスクトップがまだキーを割り当てていません。「デスクトップのショートカット」で設定してください。",
+    "keybindAssigned": "デスクトップでは {key} が使われています。「デスクトップのショートカット」で変更できます。",
     "plugins": {
       "title": "プラグイン",
       "devMode": "プラグイン開発者モード",
@@ -485,7 +542,7 @@
       "installing": "インストール中…",
       "installDone": "{name} {version} をインストールしました。",
       "updatesAvailable": "アップデートがあります: {list}",
-      "unreviewed": "未審査",
+      "unreviewed": "開発",
       "by": "作成: {author}",
       "consentTitle": "{name} をインストールしますか？",
       "consentUpdateTitle": "{name} を更新しますか？",
@@ -495,14 +552,31 @@
       "permStorage": "このPCに自身のデータを保存する",
       "permNotify": "自身のウィンドウに短いメッセージを表示する",
       "permWindow": "ゲームのフォーカスを奪わずに、自身のウィンドウを表示・非表示にする",
+      "permWidgets": "移動・固定できる小さな専用ウィンドウを表示",
+      "permBossTimers": "a2tools.app でプレイヤーが共有するフィールドボスのタイマーを読む",
       "permCharacter": "キャラクターの名前・サーバー・クラス・レベルを見る",
       "permDecoder": "自分のゲームデータを読む: {name}",
-      "permNone": "ウィンドウを表示する以外のことはしません"
+      "permNone": "ウィンドウを表示する以外のことはしません",
+      "enabled": "有効",
+      "enabledTip": "オン：メーターと一緒に起動します。オフ：インストールされたままですが、動作しません。",
+      "showMeter": "DPSメーターを表示",
+      "hideClosed": "AION2が閉じているときは隠す",
+      "hideUnfocused": "AION2が非アクティブのとき隠す"
+    },
+    "clearOnZone": {
+      "label": "メーターをクリア",
+      "options": {
+        "instance": "ダンジョンへの出入り時",
+        "any": "ゾーンが変わるたび",
+        "never": "しない（最後の戦闘を残す）"
+      }
     }
   },
   "support": {
     "button": "支援する",
     "title": "Ko-fiで作者を支援",
+    "linksHint": "Ko-fi・Patreon・爱发电・PayPal はブラウザでそのサイトを開きます。暗号資産のボタンはアドレスをコピーします。",
+    "perks": "5ドルごとにサポーター特典が12か月付与されます（1回の支払いにつき最大2年）。Ko-fiのメッセージにA2 Toolsアカウントページのコードを入れるか、Patreonでは同じメールアドレスを使ってください。",
     "titleWechat": "WeChatで作者を支援",
     "label": {
       "wechat": "WeChat"
@@ -515,6 +589,7 @@
     "aria": {
       "afdian": "Afdianを開く",
       "kofi": "Ko-fiを開く",
+      "patreon": "Patreonを開く",
       "close": "支援ウィンドウを閉じる",
       "wechat": "WeChatのQRコードを表示",
       "paypal": "PayPalを開く",
@@ -524,16 +599,18 @@
     }
   },
   "battleTime": {
-    "analysing": "データを監視中...",
+    "analysing": "監視中",
     "ttkTooltip": "ボスの残りHPとパーティの与ダメージから予測した戦闘全体の長さ",
     "idle": "待機中",
-    "notRunning": "AION2が起動していません",
-    "suspended": "アプリを一時停止中",
+    "notRunning": "AION2未起動",
+    "suspended": "一時停止中",
     "waitingBoss": "ボス待機中"
   },
   "meter": {
     "identifyingPlayer": "#{id}",
-    "dpsSuffix": "/s"
+    "a2toolsUser": "A2Toolsを使用中",
+    "dpsSuffix": "/s",
+    "others": "その他"
   },
   "skills": {
     "fallback": "スキル {code}",
@@ -551,7 +628,7 @@
   },
   "connection": {
     "auto": "自動",
-    "detecting": "AION2の接続を検出中...",
+    "detecting": "接続中...",
     "loopback": "ローカルループバック"
   },
   "target": {
@@ -581,6 +658,8 @@
   },
   "presence": {
     "level": "Lv {level}",
+    "combatPower": "戦闘力 {cp}",
+    "gearScore": "装備スコア {gs}",
     "fighting": "{boss} と戦闘中",
     "inGame": "プレイ中",
     "elyos": "天族",
@@ -590,6 +669,11 @@
     "tierExpedition": "遠征",
     "tierConquestNormal": "征服（ノーマル）",
     "tierConquestHard": "征服（ハード）"
+  },
+  "partyPromo": {
+    "title": "新機能：パーティーのA2Tools利用者を表示",
+    "text": "A2Toolsを使うパーティーメンバーの名前の横に小さなA2タグが付き、相手のメーターではあなたの名前の横にも付きます。",
+    "hint": "A2Toolsを使うパーティーメンバーには、あなたが外部メーターを使っていることが分かります。送るのはキャラクター名とサーバーのハッシュだけです。設定でいつでも変更できます。"
   },
   "discordPromo": {
     "title": "新機能：Discord のステータス表示",
@@ -610,5 +694,13 @@
     "ask": "A2Tools DPS Meter がゲームの通信を読み取るには Npcap が必要ですが、Npcap が見つからないか動作していません。\n\n今すぐインストールしますか？メーターが npcap.com から Npcap のインストーラーをダウンロードして開きます。Npcap がインストールされると、メーターは自動でキャプチャを始めます。\n\n自分でインストールする場合は「いいえ」を選び、https://npcap.com/#download からインストールしてください。",
     "downloadFailed": "Npcap のインストーラーをダウンロードできませんでした（{error}）。\n\nhttps://npcap.com/#download から自分でインストールしてから、メーターを開き直してください。",
     "stillMissing": "Npcap がまだ動作していません。インストーラーを最後まで進めずに閉じた場合は、https://npcap.com/#download から Npcap をインストールしてから、メーターを開き直してください。"
+  },
+  "pluginUpdatePrompt": {
+    "title": "A2Tools - プラグインの更新",
+    "one": "プラグインの更新があります：",
+    "many": "プラグインの更新があります：",
+    "alsoAsks": "新しいバージョンでは、さらに次のことを求めます：",
+    "updateNow": "今すぐ更新しますか？",
+    "failed": "更新できませんでした："
   }
 }

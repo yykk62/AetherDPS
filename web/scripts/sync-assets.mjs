@@ -12,6 +12,8 @@ const copies = [
   ['AetherDPS.App/Assets/Classes', 'classes'],
   ['AetherDPS.App/Assets/icon.png', 'icon.png'],
   ['docs/media', 'media'],
+  // Kartenkacheln der Pet-Karte (tools/update-pet-data.py), auch für Feldbosse und die Karten-Seite
+  ['AetherDPS.App/Assets/maps', 'maps'],
   // Eigenes Icon-Set (Emblem-Stil) und Übersicht, Quelle: assets/brand (tools/icons/slice.py)
   ['assets/brand/icons/emblem/64', 'brand/64'],
   ['assets/brand/icons/emblem/96', 'brand/96'],

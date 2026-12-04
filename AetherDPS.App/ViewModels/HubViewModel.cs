@@ -33,6 +33,7 @@ public sealed partial class HubViewModel : ObservableObject
     public const int TabDps = 0, TabRuns = 1, TabParty = 2, TabProfile = 3, TabPets = 4, TabTimers = 5, TabChecklist = 6, TabConnection = 7, TabSettings = 8;
     public ObservableCollection<PlayerRow> RunPlayers { get; } = [];
     public ObservableCollection<DiagnosisRow> DiagnosisRows { get; } = [];
+    public ObservableCollection<LagRow> LagRows { get; } = [];
 
     [ObservableProperty] private int selectedTab;
     [ObservableProperty] private bool isActive;
@@ -99,6 +100,10 @@ public sealed partial class HubViewModel : ObservableObject
     [ObservableProperty] private string serverText = "";
     [ObservableProperty] private bool isDiagnosing;
     [ObservableProperty] private string diagnosisText = "";
+    [ObservableProperty] private bool hasLagEvents;
+    [ObservableProperty] private string lagSummary = "";
+    [ObservableProperty] private bool lagChecksRunning;
+    private (int Count, DateTime End, LagCause Cause) lagKey;
 
     public HubViewModel(TrackingMode mode, RunTracker run, ConnectionMonitor monitor, MeterSettings meterSettings,
         PartyRoster roster, MainViewModel overlay, SettingsViewModel settings,
@@ -215,6 +220,26 @@ public sealed partial class HubViewModel : ObservableObject
         SpikeThreshold = stats.SpikeThreshold;
         ServerText = monitor.ServerAddress is { } ip ? Loc.T("conn.server", ip) : "";
         PingSummary = HasPingData ? Loc.T("conn.summary", PingAvg, PingJitter, SpikeCount, Retransmits) : "";
+        RefreshLag();
+    }
+
+    /// <summary>Letzte Lag-Spitzen mit Ursache, neueste zuerst; nur neu aufbauen, wenn sich etwas geändert hat.</summary>
+    private void RefreshLag()
+    {
+        LagChecksRunning = monitor.BackgroundChecks;
+        var events = monitor.LagEvents();
+        var key = events.Count > 0 ? (events.Count, events[^1].End, events[^1].Cause) : default;
+        if (key == lagKey) return;
+        lagKey = key;
+        LagRows.Clear();
+        foreach (var e in events.Reverse().Take(5))
+            LagRows.Add(new LagRow(e.Start.ToString("HH:mm:ss"), $"{e.PeakMs} ms", Loc.T($"conn.cause.{e.Cause}")));
+        HasLagEvents = LagRows.Count > 0;
+        var top = events.Where(e => e.Cause != LagCause.Unbekannt).GroupBy(e => e.Cause)
+            .OrderByDescending(g => g.Count()).FirstOrDefault();
+        LagSummary = events.Count >= 2 && top is not null && top.Count() * 2 > events.Count
+            ? Loc.T("conn.lag_mostly", Loc.T($"conn.cause.{top.Key}"))
+            : "";
     }
 
     partial void OnSelectedTabChanged(int value)
@@ -299,3 +324,6 @@ public sealed partial class HubViewModel : ObservableObject
 }
 
 public sealed record DiagnosisRow(string Label, string Result, bool Ok);
+
+/// <summary>Eine Lag-Spitze im Reiter Verbindung.</summary>
+public sealed record LagRow(string Time, string Peak, string Cause);

@@ -4,7 +4,7 @@ namespace AetherDPS.App.Views;
 
 public partial class TimerPill : UserControl
 {
-    public const double PillWidth = 150, PillHeight = 46, Gap = 6;
+    public const double PillWidth = 150, PillHeight = 60, Gap = 6;
 
     public TimerPill() => InitializeComponent();
 

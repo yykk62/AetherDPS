@@ -2,6 +2,12 @@
 
 Neue Versionen oben. Der Abschnitt einer Version wird automatisch zum Text des GitHub-Releases.
 
+## 1.0.0
+
+- **Letzte Version, Projektende:** AetherDPS wird nicht mehr weiterentwickelt. Der Quellcode ist offen (GPL-3.0), Forks sind willkommen
+- Alle bisherigen Vorschau-Funktionen sind jetzt für alle da: PvP-Bilanz, Bot-Radar, Boss-Replay, Aufträge, Währungen, Verbindungs-Diagnose, offene Termine
+- Server-Dienste (Community-Daten, Konten, Webseite, Discord-Bot) entfallen
+
 ## 0.9.0
 
 - **Neues Aussehen „Instrument“:** ruhiger, klarer, Gold nur noch für dich. Statt vieler Reiter vier Orte: Jetzt, Kämpfe, Welt, Daevas (STRG+1 bis STRG+4); Verbindung klappt am Statusfeld auf, Einstellungen kommen als Blatt von rechts

@@ -5,176 +5,305 @@
              x:Class="AetherDPS.App.Views.TimersView"
              x:DataType="vm:TimersViewModel">
 
-  <!-- Welt › Timer: links was als Nächstes kommt (Mulde) und die Feldbosse je Karte,
-       rechts auf dem Rahmen eigene Timer, feste Termine und die Overlay-Einstellungen. -->
+  <!-- Welt › Timer, über die ganze Breite von oben nach unten:
+       1. Gruppe „Als Nächstes“: je Timer eine Kachel mit Zustand, was der Countdown zählt,
+          Countdown und Uhrzeit („öffnet in 1:32:10 · um 02:00“). Spaltenzahl passt sich der Breite an.
+       2. Drei Gruppen nebeneinander: Overlay, feste Termine, eigener Timer (oben, weil die Feldboss-Liste lang ist).
+       3. Gruppe „Feldbosse“: je Karte eine Spalte.
+       Umbau 19.10.2026: vorher klebte alles links, rechts eine schmale Einstellungsspalte, viel leere Mitte. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <Grid ColumnDefinitions="*,36,300" Margin="32,10,32,28">
+    <StackPanel Name="Page" Spacing="16" Margin="24,12,24,28">
 
-      <StackPanel Spacing="22">
-        <!-- Alle Timer: das Instrument dieses Bereichs -->
-        <Border Classes="well" Padding="8,12,8,8">
-          <StackPanel Spacing="2">
-            <TextBlock Classes="section" Text="{l:T timers.title}" Margin="12,0,12,6" />
-            <ItemsControl ItemsSource="{Binding Rows}">
+      <!-- ── 1. Als Nächstes ─────────────────────────────── -->
+      <Border Classes="panel" Padding="16,14,16,14">
+      <StackPanel Spacing="6">
+        <Grid Classes="panelhead" ColumnDefinitions="Auto,Auto,*" Margin="4,0,4,4">
+          <Image Source="{l:Icon hourglass, Size=20}" />
+          <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T timers.next}" />
+          <TextBlock Grid.Column="2" Classes="small muted" Text="{l:T timers.next_hint}" VerticalAlignment="Center" Margin="14,2,0,0" TextTrimming="CharacterEllipsis" />
+        </Grid>
+          <StackPanel Spacing="8">
+            <ItemsControl Name="Tiles" ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="3" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:TimerRow">
-                  <Border Classes="timerrow" Classes.soon="{Binding IsSoon}" Classes.due="{Binding IsDue}">
-                    <StackPanel Spacing="6">
-                      <Grid ColumnDefinitions="28,*,Auto,Auto,Auto">
-                        <Image Source="{Binding Icon, Converter={x:Static l:Icons.ByName}}" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                  <Border Classes="tile" Classes.soon="{Binding IsSoon}" Classes.due="{Binding IsDue}" Classes.open="{Binding IsOpen}" Classes.far="{Binding IsFar}">
+                    <StackPanel Spacing="0">
+                      <!-- Kopf: Icon, Name, Takt – rechts der Zustand in einem Wort -->
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Image Source="{Binding Icon, Converter={x:Static l:Icons.ByName}}" Width="20" Height="20" VerticalAlignment="Top" Margin="0,1,0,0" />
+                        <StackPanel Grid.Column="1" Spacing="1" Margin="10,0,8,0">
                           <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Classes="small muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
-                          <!-- Countdown-Spur: füllt sich in der letzten Stunde -->
-                          <ProgressBar Classes="trace" Value="{Binding Urgency}" IsVisible="{Binding HasUrgency}" Margin="0,4,0,0"
-                                       Foreground="{DynamicResource Text.Secondary}" Classes.soon="{Binding IsSoon}" />
+                          <TextBlock Classes="small muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"
+                                     IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
-                        <TextBlock Grid.Column="2" Classes="muted num" Text="{Binding At}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                        <TextBlock Grid.Column="3" Classes="num countdown" Text="{Binding Remaining}" VerticalAlignment="Center" MinWidth="96" />
-                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="8,0,0,0">
-                          <Button Classes="icon" Command="{Binding StartCommand}" IsVisible="{Binding IsCustom}" ToolTip.Tip="{l:T timers.start}">
-                            <Image Source="{l:Icon play, Size=14}" Width="14" Height="14" />
-                          </Button>
-                          <Button Classes="icon" Command="{Binding RemoveCommand}" IsVisible="{Binding IsCustom}" ToolTip.Tip="{l:T timers.remove}">
-                            <Image Source="{l:Icon close, Size=12}" Width="12" Height="12" />
-                          </Button>
-                          <Button Classes="icon" Command="{Binding RemoveCommand}" IsVisible="{Binding IsBoss}" ToolTip.Tip="{l:T timers.remove}">
-                            <Image Source="{l:Icon close, Size=12}" Width="12" Height="12" />
-                          </Button>
-                        </StackPanel>
+                        <Border Grid.Column="2" Classes="state" VerticalAlignment="Top"
+                                IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                          <TextBlock Classes="state" Text="{Binding Status}" />
+                        </Border>
                       </Grid>
+
+                      <!-- Countdown: was er zählt, darunter groß die Zeit, rechts die Uhrzeit -->
+                      <StackPanel Spacing="0" Margin="30,14,0,0" IsVisible="{Binding !NeedsRespawn}">
+                        <TextBlock Classes="small secondary" Text="{Binding Phase}"
+                                   IsVisible="{Binding Phase, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="num countdown" Text="{Binding Remaining}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" TextAlignment="Left" />
+                          <TextBlock Grid.Column="1" Classes="num attime" Text="{Binding At}" VerticalAlignment="Bottom" Margin="12,0,0,5" />
+                        </Grid>
+                        <!-- Countdown-Spur: füllt sich in der letzten Stunde -->
+                        <ProgressBar Classes="trace" Value="{Binding Urgency}" IsVisible="{Binding HasUrgency}" Margin="0,6,0,0"
+                                     Foreground="{DynamicResource Text.Secondary}" Classes.soon="{Binding IsSoon}" />
+                      </StackPanel>
+
                       <!-- Unbekannter Boss: einmal Respawn eintragen oder ignorieren -->
-                      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding NeedsRespawn}" Margin="28,0,0,2">
-                        <TextBlock Classes="small secondary" Text="{l:T timers.respawn}" VerticalAlignment="Center" />
-                        <TextBox Text="{Binding RespawnMinutes}" Width="70" Watermark="{l:T timers.minutes_watermark}" />
-                        <Button Classes="quiet" Content="{l:T timers.save}" Command="{Binding SaveRespawnCommand}" />
-                        <Button Classes="icon" Padding="10,6" Command="{Binding IgnoreCommand}" ToolTip.Tip="{l:T timers.ignore_hint}">
-                          <TextBlock Classes="small secondary" Text="{l:T timers.ignore}" />
+                      <StackPanel Spacing="6" Margin="30,12,0,0" IsVisible="{Binding NeedsRespawn}">
+                        <TextBlock Classes="small secondary" Text="{l:T timers.respawn}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBox Text="{Binding RespawnMinutes}" Width="70" Watermark="{l:T timers.minutes_watermark}" />
+                          <Button Classes="quiet" Content="{l:T timers.save}" Command="{Binding SaveRespawnCommand}" />
+                          <Button Classes="icon" Padding="10,6" Command="{Binding IgnoreCommand}" ToolTip.Tip="{l:T timers.ignore_hint}">
+                            <TextBlock Classes="small secondary" Text="{l:T timers.ignore}" />
+                          </Button>
+                        </StackPanel>
+                      </StackPanel>
+
+                      <!-- Eigene Timer starten/entfernen, Bosse entfernen -->
+                      <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" Margin="0,6,-6,-6"
+                                  IsVisible="{Binding IsCustom}">
+                        <Button Classes="icon" Command="{Binding StartCommand}" ToolTip.Tip="{l:T timers.start}">
+                          <Image Source="{l:Icon play, Size=14}" Width="14" Height="14" />
+                        </Button>
+                        <Button Classes="icon" Command="{Binding RemoveCommand}" ToolTip.Tip="{l:T timers.remove}">
+                          <Image Source="{l:Icon close, Size=12}" Width="12" Height="12" />
                         </Button>
                       </StackPanel>
+                      <Button Classes="icon" Command="{Binding RemoveCommand}" IsVisible="{Binding IsBoss}" ToolTip.Tip="{l:T timers.remove}"
+                              HorizontalAlignment="Right" Margin="0,6,-6,-6">
+                        <Image Source="{l:Icon close, Size=12}" Width="12" Height="12" />
+                      </Button>
                     </StackPanel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Classes="small muted" Text="{l:T timers.boss_note_short}" TextWrapping="Wrap" Margin="12,8,12,2" />
+            <TextBlock Classes="small muted" Text="{l:T timers.empty}" IsVisible="{Binding IsEmpty}" Margin="8,10" TextWrapping="Wrap" />
           </StackPanel>
-        </Border>
-
-        <!-- Feldbosse je Karte -->
-        <StackPanel Spacing="6">
-          <TextBlock Classes="section" Text="{l:T fb.title}" />
-          <TextBlock Classes="small muted" Text="{l:T fb.hint_short}" TextWrapping="Wrap" />
-          <TextBlock Classes="warnline" Text="{l:T fb.open_map}" IsVisible="{Binding !FieldBossesKnown}" TextWrapping="Wrap" Margin="0,4,0,0" />
-          <ItemsControl ItemsSource="{Binding FieldBossGroups}" Margin="0,6,0,0">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:FieldBossGroup">
-                <StackPanel>
-                  <Border Classes="framerule" />
-                  <Expander Classes="map" Header="{Binding Name}" IsExpanded="{Binding Expanded}" HorizontalAlignment="Stretch">
-                    <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,0,8">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:FieldBossRow">
-                          <Grid ColumnDefinitions="32,*,Auto,Auto" MinHeight="32">
-                            <Button Classes="icon" Padding="5" Command="{Binding ToggleFavoriteCommand}" ToolTip.Tip="{l:T fb.star_tip}">
-                              <Image Source="{Binding IsFavorite, Converter={x:Static l:Icons.StarFilledElseOutline}}" Width="16" Height="16" />
-                            </Button>
-                            <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0,0,0" />
-                            <TextBlock Grid.Column="2" Classes="small muted num" Text="{Binding At}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                            <TextBlock Grid.Column="3" Classes="num fbstate" Classes.up="{Binding IsUp}" Classes.estimate="{Binding IsEstimated}"
-                                       Text="{Binding State}" MinWidth="120" VerticalAlignment="Center" Margin="12,0,4,0" />
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Expander>
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
+        <TextBlock Classes="small muted" Text="{l:T timers.boss_note_short}" TextWrapping="Wrap" Margin="4,2,4,0" />
       </StackPanel>
+      </Border>
 
-      <!-- ── rechts: anlegen, Termine, Overlay ───────────────── -->
-      <StackPanel Grid.Column="2" Spacing="24">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="{l:T timers.custom}" />
-          <TextBox Text="{Binding NewName}" Watermark="{l:T timers.custom_name}" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBox Text="{Binding NewMinutes}" Width="80" Watermark="{l:T timers.minutes_watermark}" />
-            <Button Classes="quiet" Content="{l:T timers.add}" Command="{Binding AddCustomCommand}" />
+      <!-- ── 2. Einstellungen oben, damit man sie ohne Scrollen findet: Overlay, feste Termine, eigener Timer ── -->
+        <Grid ColumnDefinitions="*,16,*,16,*">
+
+          <Border Grid.Column="4" Classes="panel tight" VerticalAlignment="Top">
+          <StackPanel Spacing="8">
+            <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+              <Image Source="{l:Icon stopwatch, Size=20}" />
+              <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T timers.custom}" />
+            </Grid>
+            <TextBlock Classes="small muted" Text="{l:T timers.custom_hint}" TextWrapping="Wrap" />
+            <TextBox Text="{Binding NewName}" Watermark="{l:T timers.custom_name}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding NewMinutes}" Width="80" Watermark="{l:T timers.minutes_watermark}" />
+              <Button Classes="quiet" Content="{l:T timers.add}" Command="{Binding AddCustomCommand}" />
+            </StackPanel>
           </StackPanel>
-        </StackPanel>
+          </Border>
 
-        <StackPanel Spacing="6">
-          <TextBlock Classes="section" Text="{l:T timers.schedules_short}" />
-          <ItemsControl ItemsSource="{Binding Schedules}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:ScheduleToggle">
-                <StackPanel>
-                  <Grid ColumnDefinitions="*,Auto" Margin="0,6">
-                    <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Top">
-                      <StackPanel Spacing="1">
-                        <TextBlock Text="{Binding Name}" FontWeight="Medium" TextWrapping="Wrap" />
-                        <TextBlock Classes="small muted" Text="{Binding Detail}" TextWrapping="Wrap" />
+          <Border Grid.Column="2" Classes="panel tight" VerticalAlignment="Top">
+          <StackPanel Spacing="6">
+            <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+              <Image Source="{l:Icon calendar, Size=20}" />
+              <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T timers.schedules_short}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Schedules}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ScheduleToggle">
+                  <StackPanel>
+                    <Border Classes="rule" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+                      <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Top">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="{Binding Name}" FontWeight="Medium" TextWrapping="Wrap" />
+                          <TextBlock Classes="small muted" Text="{Binding Detail}" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </CheckBox>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
+                        <!-- Vorschau: solange offen weiter anzeigen (z. B. Riss „offen bis 02:45“) -->
+                        <ToggleButton Classes="bell" IsChecked="{Binding ShowOpen}" IsEnabled="{Binding Enabled}" IsVisible="{Binding CanShowOpen}" ToolTip.Tip="{Binding ShowOpenTip}">
+                          <Image Source="{l:Icon portal, Size=16}" Width="16" Height="16" />
+                        </ToggleButton>
+                        <ToggleButton Classes="bell" IsChecked="{Binding Reminder}" IsEnabled="{Binding Enabled}" ToolTip.Tip="{l:T timers.remind}">
+                          <Image Source="{l:Icon bell, Size=16}" Width="16" Height="16" />
+                        </ToggleButton>
                       </StackPanel>
-                    </CheckBox>
-                    <ToggleButton Grid.Column="1" Classes="bell" IsChecked="{Binding Reminder}" IsEnabled="{Binding Enabled}" ToolTip.Tip="{l:T timers.remind}" VerticalAlignment="Top">
-                      <Image Source="{l:Icon bell, Size=16}" Width="16" Height="16" />
-                    </ToggleButton>
-                  </Grid>
-                  <Border Classes="framerule" />
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
+                    </Grid>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          </Border>
 
-        <StackPanel Spacing="10">
-          <TextBlock Classes="section" Text="{l:T timers.overlay_title}" />
-          <ComboBox ItemsSource="{Binding OverlayModes}" SelectedItem="{Binding SelectedOverlayMode}" HorizontalAlignment="Stretch" />
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsSoonMode}">
-            <TextBox Text="{Binding SoonMinutes}" Width="56" />
-            <TextBlock Classes="secondary" Text="{l:T timers.overlay_soon_minutes}" VerticalAlignment="Center" />
+          <Border Classes="panel tight" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,2">
+              <Image Source="{l:Icon monitor, Size=20}" />
+              <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T timers.overlay_title}" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+              <TextBlock Classes="secondary" Text="{l:T timers.overlay_mode}" VerticalAlignment="Center" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding OverlayModes}" SelectedItem="{Binding SelectedOverlayMode}" HorizontalAlignment="Stretch" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsSoonMode}">
+              <TextBox Text="{Binding SoonMinutes}" Width="56" />
+              <TextBlock Classes="secondary" Text="{l:T timers.overlay_soon_minutes}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding ReminderMinutes}" Width="56" />
+              <TextBlock Classes="secondary" Text="{l:T timers.reminder_short}" VerticalAlignment="Center" TextWrapping="Wrap" />
+              <Button Classes="icon" Padding="10,6" Command="{Binding SaveReminderCommand}">
+                <TextBlock Classes="small" Text="{l:T timers.save}" />
+              </Button>
+            </StackPanel>
+            <!-- Vorschau: was gerade läuft, und die kurze Einblendung beim Start -->
+            <CheckBox IsChecked="{Binding ShowOpen}" IsVisible="{Binding OpenPhasesAvailable}">
+              <StackPanel Spacing="1">
+                <TextBlock Text="{l:T timers.show_open}" TextWrapping="Wrap" />
+                <TextBlock Classes="small muted" Text="{l:T timers.show_open_hint}" TextWrapping="Wrap" />
+              </StackPanel>
+            </CheckBox>
+            <CheckBox IsChecked="{Binding StartBanner}" IsVisible="{Binding OpenPhasesAvailable}">
+              <StackPanel Spacing="1">
+                <TextBlock Text="{l:T timers.start_banner}" TextWrapping="Wrap" />
+                <TextBlock Classes="small muted" Text="{l:T timers.start_banner_hint}" TextWrapping="Wrap" />
+              </StackPanel>
+            </CheckBox>
+            <CheckBox IsChecked="{Binding OverlayLocked}">
+              <TextBlock Text="{l:T timers.overlay_locked}" TextWrapping="Wrap" />
+            </CheckBox>
+            <TextBlock Classes="small muted" Text="{l:T timers.overlay_hint_short}" TextWrapping="Wrap" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBox Text="{Binding ReminderMinutes}" Width="56" />
-            <TextBlock Classes="secondary" Text="{l:T timers.reminder_short}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <Button Classes="icon" Padding="10,6" Command="{Binding SaveReminderCommand}">
-              <TextBlock Classes="small" Text="{l:T timers.save}" />
-            </Button>
-          </StackPanel>
-          <CheckBox IsChecked="{Binding OverlayLocked}">
-            <TextBlock Text="{l:T timers.overlay_locked}" TextWrapping="Wrap" />
-          </CheckBox>
-          <TextBlock Classes="small muted" Text="{l:T timers.overlay_hint_short}" TextWrapping="Wrap" />
-        </StackPanel>
+          </Border>
+        </Grid>
+
+      <!-- ── 3. Feldbosse je Karte, nebeneinander ─────────── -->
+      <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,0">
+          <Image Source="{l:Icon crown, Size=20}" />
+          <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T fb.title}" />
+        </Grid>
+        <TextBlock Classes="small muted" Text="{l:T fb.hint_short}" TextWrapping="Wrap" />
+        <TextBlock Classes="warnline" Text="{l:T fb.open_map}" IsVisible="{Binding !FieldBossesKnown}" TextWrapping="Wrap" />
+        <ItemsControl Name="Maps" ItemsSource="{Binding FieldBossGroups}" Margin="-16,6,-16,0">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FieldBossGroup">
+              <StackPanel Margin="16,0,16,8" VerticalAlignment="Top">
+                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Text.Secondary}" Margin="0,4,0,8" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                <ItemsControl ItemsSource="{Binding Rows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FieldBossRow">
+                      <StackPanel>
+                        <Border Classes="rule" />
+                        <Grid ColumnDefinitions="30,*,Auto" MinHeight="40">
+                          <Button Classes="icon" Padding="5" Command="{Binding ToggleFavoriteCommand}" ToolTip.Tip="{l:T fb.star_tip}" VerticalAlignment="Center">
+                            <Image Source="{Binding IsFavorite, Converter={x:Static l:Icons.StarFilledElseOutline}}" Width="16" Height="16" />
+                          </Button>
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0,0,0" />
+                          <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <TextBlock Classes="num fbstate" Classes.up="{Binding IsUp}" Classes.estimate="{Binding IsEstimated}"
+                                       Text="{Binding State}" HorizontalAlignment="Right" />
+                            <TextBlock Classes="small muted num" Text="{Binding At}" HorizontalAlignment="Right"
+                                       IsVisible="{Binding At, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          </StackPanel>
+                        </Grid>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
-    </Grid>
+      </Border>
+    </StackPanel>
   </ScrollViewer>
 
   <UserControl.Styles>
-    <Style Selector="Border.timerrow">
+    <!-- Kachel als kleine Mulde in der Gruppe: feine Linie, kurz vorher warm, offen/jetzt grün -->
+    <Style Selector="Border.tile">
+      <Setter Property="Background" Value="{DynamicResource Surface.Well}" />
       <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
-      <Setter Property="Padding" Value="12,8" />
-      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line.Well}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="16,14,16,14" />
+      <Setter Property="Margin" Value="5" />
     </Style>
-    <Style Selector="Border.timerrow.soon">
+    <Style Selector="Border.tile.soon">
       <Setter Property="Background" Value="{DynamicResource Surface.NoticeWarn}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Signal.Warn}" />
     </Style>
-    <Style Selector="TextBlock.countdown">
-      <Setter Property="FontSize" Value="20" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+    <Style Selector="Border.tile.open, Border.tile.due">
+      <Setter Property="BorderBrush" Value="{DynamicResource Signal.Good}" />
     </Style>
-    <Style Selector="Border.timerrow.soon TextBlock.countdown">
+
+    <!-- Zustand in einem Wort -->
+    <Style Selector="Border.state">
+      <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Mark}" />
+      <Setter Property="Padding" Value="7,2,7,3" />
+    </Style>
+    <Style Selector="TextBlock.state">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+    </Style>
+    <Style Selector="Border.tile.open TextBlock.state, Border.tile.due TextBlock.state">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Good}" />
+    </Style>
+    <Style Selector="Border.tile.soon TextBlock.state">
       <Setter Property="Foreground" Value="{DynamicResource Signal.Warn}" />
     </Style>
-    <Style Selector="Border.timerrow.due TextBlock.countdown">
+
+    <Style Selector="TextBlock.countdown">
+      <Setter Property="FontSize" Value="30" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.attime">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+    </Style>
+    <!-- Weit weg (über 12 Std.): kleiner und gedimmt -->
+    <Style Selector="Border.tile.far TextBlock.countdown">
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+    </Style>
+    <Style Selector="Border.tile.far TextBlock.attime">
+      <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="Border.tile.soon TextBlock.countdown">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Warn}" />
+    </Style>
+    <Style Selector="Border.tile.due TextBlock.countdown, Border.tile.open TextBlock.countdown">
       <Setter Property="Foreground" Value="{DynamicResource Signal.Good}" />
     </Style>
     <Style Selector="ProgressBar.trace.soon">
       <Setter Property="Foreground" Value="{DynamicResource Signal.Warn}" />
     </Style>
+
     <Style Selector="TextBlock.fbstate">
       <Setter Property="FontWeight" Value="Medium" />
     </Style>

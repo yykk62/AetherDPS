@@ -141,6 +141,10 @@
           </Grid>
           <TextBlock Classes="dim" Text="{l:T settings.placement_hint}" />
           <Button Content="{l:T settings.placement_now}" Command="{Binding PlaceOverlaysCommand}" HorizontalAlignment="Left" />
+          <CheckBox IsChecked="{Binding OverlaysFixed}" Margin="0,6,0,0">
+            <TextBlock Classes="label" Text="{l:T settings.overlays_fixed}" />
+          </CheckBox>
+          <TextBlock Classes="hint" Text="{l:T settings.overlays_fixed_hint}" />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -197,6 +201,12 @@
           <TextBlock Classes="hint" Text="{l:T settings.stagger_warning_hint}" />
         </StackPanel>
         <StackPanel Spacing="4">
+          <CheckBox IsChecked="{Binding OverlaysOnlyInGame}">
+            <TextBlock Classes="label" Text="{l:T settings.only_in_game}" />
+          </CheckBox>
+          <TextBlock Classes="hint" Text="{l:T settings.only_in_game_hint}" />
+        </StackPanel>
+        <StackPanel Spacing="4">
           <CheckBox IsChecked="{Binding OverlaysBySituation}">
             <TextBlock Classes="label" Text="{l:T settings.by_situation}" />
           </CheckBox>
@@ -237,6 +247,26 @@
           <Border Background="{DynamicResource Surface.WellDeep}" CornerRadius="{DynamicResource Radius.Control}" Padding="10,6" Margin="28,4,0,0">
             <SelectableTextBlock Text="{Binding UsageStatsExample}" FontFamily="Consolas,monospace" FontSize="11" Foreground="{DynamicResource Text.Secondary}" TextWrapping="Wrap" />
           </Border>
+        </StackPanel>
+        <StackPanel Spacing="4" IsVisible="{Binding CommunityAvailable}">
+          <CheckBox IsChecked="{Binding CommunityData}">
+            <TextBlock Classes="label" Text="{l:T settings.community}" />
+          </CheckBox>
+          <TextBlock Classes="hint" Text="{l:T settings.community_hint}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="28,2,0,0">
+            <TextBlock Classes="dim" Text="{Binding CommunityStatus}" VerticalAlignment="Center" />
+            <Button Classes="quiet" Content="{l:T settings.community_send}" Command="{Binding SendCommunityNowCommand}" IsVisible="{Binding CommunityData}" />
+          </StackPanel>
+          <StackPanel Spacing="4" Margin="28,6,0,0" IsVisible="{Binding CommunityData}">
+            <TextBlock Classes="label" Text="{l:T settings.account}" />
+            <TextBox Text="{Binding AccountToken}" Watermark="{l:T settings.account_watermark}" MaxWidth="460" HorizontalAlignment="Left" PasswordChar="•" />
+            <TextBlock Classes="dim" Text="{l:T settings.account_hint}" TextWrapping="Wrap" />
+          </StackPanel>
+          <Expander Header="{l:T settings.community_show}" Margin="28,2,0,0" IsVisible="{Binding CommunityLast, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <ScrollViewer MaxHeight="260">
+              <SelectableTextBlock Text="{Binding CommunityLast}" FontFamily="Consolas,monospace" FontSize="11" Foreground="{DynamicResource Text.Secondary}" TextWrapping="Wrap" />
+            </ScrollViewer>
+          </Expander>
         </StackPanel>
         <StackPanel Spacing="4">
           <CheckBox IsChecked="{Binding DiscordPresence}">

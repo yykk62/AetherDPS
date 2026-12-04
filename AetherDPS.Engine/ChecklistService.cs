@@ -14,9 +14,16 @@ public sealed class ChecklistItem
 
 public sealed class ChecklistData
 {
-    public int DailyResetHour { get; set; } = 6;
+    /// <summary>
+    /// 09:00 Uhr deutscher Zeit: im Spiel bestätigt am 18.10.2026 („Pflichten“: um 06:43 noch 2 Std. 17 übrig).
+    /// Bis dahin nahm die App 06:00 an.
+    /// </summary>
+    public int DailyResetHour { get; set; } = 9;
     public DayOfWeek WeeklyResetDay { get; set; } = DayOfWeek.Wednesday;
-    public int WeeklyResetHour { get; set; } = 6;
+    public int WeeklyResetHour { get; set; } = 9;
+
+    /// <summary>Gesetzt, sobald alte Dateien von 06:00 auf 09:00 umgestellt sind (fehlt in Dateien vor 18.10.2026).</summary>
+    public bool? ResetFixed { get; set; }
     public int ReminderMinutes { get; set; } = 30;
     public List<ChecklistItem> Items { get; set; } =
     [
@@ -59,6 +66,14 @@ public sealed class ChecklistService
         catch (JsonException)
         {
             Data = new();
+        }
+        // Alte Annahme 06:00 → 09:00 (nur der alte Standard, eigene Einstellungen bleiben)
+        if (Data.ResetFixed != true)
+        {
+            if (Data.DailyResetHour == 6) Data.DailyResetHour = 9;
+            if (Data.WeeklyResetHour == 6) Data.WeeklyResetHour = 9;
+            Data.ResetFixed = true;
+            if (File.Exists(file)) Save();
         }
     }
 

@@ -1,35 +1,39 @@
 ---
-// Seitenkopf; mit image als breites Titelbild (Bilder in public/img, mit Higgsfield erzeugt).
-interface Props { eyebrow?: string; title: string; lead?: string; image?: string }
-const { eyebrow, title, lead, image } = Astro.props;
+// Seitenkopf: Titel und ein Satz links, das Titelbild (public/img, mit Higgsfield erzeugt) läuft rechts aus.
+// back: Weg zurück (z. B. Datenbank → Pets), statt eines Etiketts über dem Titel.
+interface Props { title: string; lead?: string; image?: string; back?: { href: string; label: string } }
+const { title, lead, image, back } = Astro.props;
 ---
-<header class:list={['page-head', { banner: image }]} style={image ? `--img: url(${image})` : undefined}>
-  {eyebrow && <div class="eyebrow">{eyebrow}</div>}
-  <h1>{title}</h1>
-  {lead && <p>{lead}</p>}
-  <slot />
+<header class:list={['page-head', { art: image }]}>
+  {image && <img class="art-img" src={image} alt="" width="2000" height="857" fetchpriority="high" />}
+  <div class="wrap head-text">
+    {back && <a class="back" href={back.href}>{back.label}</a>}
+    <h1>{title}</h1>
+    {lead && <p class="lead">{lead}</p>}
+    <slot />
+  </div>
 </header>
 
 <style>
-  .banner {
-    /* Volle Breite, Inhalt bleibt auf der Linie von .wrap */
-    margin: 0 calc(50% - 50vw) 16px;
-    padding: 88px calc(50vw - 50%) 36px;
-    min-height: 320px;
-    display: flex; flex-direction: column; justify-content: flex-end;
-    background:
-      linear-gradient(90deg, var(--bg) 0%, rgba(16, 19, 26, 0.85) 30%, rgba(16, 19, 26, 0.25) 65%, rgba(16, 19, 26, 0.05) 100%),
-      linear-gradient(0deg, var(--bg) 0%, transparent 45%),
-      var(--img) 70% 35% / cover no-repeat;
+  .page-head { position: relative; padding: 48px 0 28px; }
+  .art { min-height: 300px; display: flex; align-items: flex-end; overflow: hidden; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  .art-img {
+    position: absolute; inset: 0 0 0 auto; width: min(100%, 1100px); height: 100%; object-fit: cover; object-position: 60% 30%;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
+    opacity: 0.85;
   }
-  .banner h1 { text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6); }
-  .banner p { max-width: 56ch; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+  .art::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(0deg, var(--frame), transparent); pointer-events: none; }
+  .head-text { position: relative; z-index: 1; width: 100%; }
+  .head-text > :global(*) { max-width: 620px; }
+  h1 { margin-bottom: 10px; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
+  .lead { margin: 0; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9); }
+  .back { display: inline-block; color: var(--text-2); font-size: 0.92rem; margin-bottom: 10px; text-decoration: none; }
+  .back::before { content: '‹ '; }
+  .back:hover { color: var(--parch-50); }
   @media (max-width: 760px) {
-    .banner {
-      padding-top: 140px;
-      background:
-        linear-gradient(0deg, var(--bg) 0%, rgba(16, 19, 26, 0.7) 55%, rgba(16, 19, 26, 0.1) 100%),
-        var(--img) 70% 30% / cover no-repeat;
-    }
+    .art { min-height: 260px; padding-top: 120px; }
+    .art-img { width: 100%; opacity: 0.6; -webkit-mask-image: none; mask-image: none; }
+    .art::after { height: 75%; }
   }
 </style>

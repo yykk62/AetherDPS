@@ -10,7 +10,7 @@
         Width="1120" Height="800" MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         FontFamily="{DynamicResource Font.Ui}"
-        Background="{DynamicResource Surface.Frame}" Icon="/Assets/icon.ico">
+        Background="{DynamicResource Surface.Page}" Icon="/Assets/icon.ico">
 
   <!-- Aufbau (docs/DESIGN.md): Leiste oben mit vier Orten, Status und Meter-Schalter; darunter
        Hinweise als Zeilen, dann der Ort. Verbindung klappt unter dem Statusfeld auf, Einstellungen
@@ -139,9 +139,34 @@
       <Panel IsVisible="{Binding IsNow}">
         <views:NowView DataContext="{Binding Now}" />
       </Panel>
-      <Panel IsVisible="{Binding IsFights}">
-        <views:FightsView DataContext="{Binding Hub.Runs}" />
-      </Panel>
+      <!-- Kämpfe: Läufe, Replays und PvP (Vorschau) -->
+      <DockPanel IsVisible="{Binding IsFights}">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="20,14,20,0" IsVisible="{Binding Replays.Available}">
+          <Button Classes="section" Classes.current="{Binding IsRuns}" Command="{Binding GoFightsCommand}" CommandParameter="0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image Source="{l:Icon swords, Size=18}" Width="18" Height="18" />
+              <TextBlock Text="{l:T replay.tab_runs}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="section" Classes.current="{Binding IsReplays}" Command="{Binding GoFightsCommand}" CommandParameter="1">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image Source="{l:Icon play, Size=18}" Width="18" Height="18" />
+              <TextBlock Text="{l:T replay.tab}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="section" Classes.current="{Binding IsPvp}" Command="{Binding GoFightsCommand}" CommandParameter="2" IsVisible="{Binding Pvp.Available}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image Source="{l:Icon skull, Size=18}" Width="18" Height="18" />
+              <TextBlock Text="{l:T pvp.tab}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <Panel>
+          <views:FightsView DataContext="{Binding Hub.Runs}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsRuns}" />
+          <views:ReplayView DataContext="{Binding Replays}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsReplays}" />
+          <views:PvpView DataContext="{Binding Pvp}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsPvp}" />
+        </Panel>
+      </DockPanel>
 
       <!-- Welt: Timer, Checkliste, Pets -->
       <DockPanel IsVisible="{Binding IsWorld}">
@@ -172,7 +197,7 @@
         </Panel>
       </DockPanel>
 
-      <!-- Daevas: du (bzw. gesuchter Charakter), aktuelle Gruppe -->
+      <!-- Daevas: du (bzw. gesuchter Charakter), aktuelle Gruppe, Bot-Radar (Vorschau) -->
       <DockPanel IsVisible="{Binding IsDaevas}">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="20,14,20,0">
           <Button Classes="section" Classes.current="{Binding IsMe}" Command="{Binding GoDaevasCommand}" CommandParameter="0">
@@ -187,10 +212,18 @@
               <TextBlock Text="{l:T hub.tab.party}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <!-- Bot-Radar: nur in Vorschau-Builds -->
+          <Button Classes="section" Classes.current="{Binding IsRadar}" Command="{Binding GoDaevasCommand}" CommandParameter="2" IsVisible="{Binding Radar.Available}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Image Source="{l:Icon eye, Size=18}" Width="18" Height="18" />
+              <TextBlock Text="{l:T radar.tab}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </StackPanel>
         <Panel Margin="0,8,0,0">
           <views:ProfileView DataContext="{Binding Hub.Profile}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsMe}" />
           <views:PartyView DataContext="{Binding Hub.Party}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsParty}" />
+          <views:RadarView DataContext="{Binding Radar}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsRadar}" />
         </Panel>
       </DockPanel>
 

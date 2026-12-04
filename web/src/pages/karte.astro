@@ -1,23 +1,126 @@
 ---
 import Base from '../layouts/Base.astro';
-import PageHead from '../components/PageHead.astro';
-import Icon from '../components/Icon.astro';
 import { t } from '../i18n';
+import { pets, PET_CATEGORIES } from '../lib/gamedata';
+
+const names = Object.fromEntries(pets().map((p) => [p.id, { n: p.name, c: p.category }]));
 ---
-<Base title={t('map.title')}>
-  <div class="wrap">
-    <PageHead image="/img/karte.webp" eyebrow={t('common.soon')} title={t('map.title')} lead={t('map.lead')} />
-    <div class="grid">
-      <div class="card feature">
-        <Icon name="map" size={56} class="icon" />
-        <h3>Unsere Karte <span class="tag">{t('common.soon')}</span></h3>
-        <p>Pet-Spawns, Feldbosse und dein Fortschritt auf einer Karte. Die Daten dafür hat die App schon (Pet-Finder und Pet-Radar).</p>
+<Base title={t('map.title')} description="Interaktive Karte für AION 2: Pet-Spawns und Feldbosse in Verteron, Altgard und im Abyss.">
+  <div class="wrap head">
+    <h1>{t('map.title')}</h1>
+    <div class="tools">
+      <div class="seg" role="group" aria-label={t('world.faction')} id="faction">
+        <button type="button" data-faction="elyos">{t('world.elyos')} <span class="muted">Verteron</span></button>
+        <button type="button" data-faction="asmodian">{t('world.asmodian')} <span class="muted">Altgard</span></button>
+        <button type="button" data-faction="abyss">{t('world.abyss')}</button>
       </div>
-      <a class="card feature" href="https://questlog.gg/aion-2/de/map" target="_blank" rel="noopener">
-        <Icon name="compass" size={56} class="icon" />
-        <h3>Karte auf QuestLog.gg ↗</h3>
-        <p>Bis dahin: tausende Marker für Sammelobjekte, Monster, NPCs und Dienste, mit Filtern und Routen. Öffnet QuestLog.gg in einem neuen Tab.</p>
-      </a>
+      <div class="layers" role="group" aria-label={t('map.layers')}>
+        <label><input type="checkbox" id="l-pets" checked /> {t('db.pets')}</label>
+        <label><input type="checkbox" id="l-bosses" checked /> {t('db.fieldbosses')}</label>
+      </div>
     </div>
   </div>
+
+  <div class="wrap">
+    <div class="map-box big">
+      <canvas id="map" aria-label={t('world.mapLabel')}></canvas>
+      <div class="map-zoom"><button type="button" data-zoom="in" aria-label={t('world.zoomIn')}>+</button><button type="button" data-zoom="out" aria-label={t('world.zoomOut')}>−</button><button type="button" data-zoom="fit" aria-label={t('world.fit')}>⤢</button></div>
+      <div class="info" id="info" hidden>
+        <img id="i-img" src="" alt="" width="48" height="48" />
+        <div><strong id="i-name"></strong><span class="small muted" id="i-kind"></span></div>
+        <a class="btn quiet small" id="i-link" href="#">{t('map.details')}</a>
+      </div>
+    </div>
+    <p class="legend small muted">
+      {Object.values(PET_CATEGORIES).map((c) => <span><span class="dot" style={`--c:${c.color}`}></span>{c.name}</span>)}
+      <span><span class="ring"></span>{t('db.fieldbosses')}</span>
+      <span>{t('map.hint')}</span>
+    </p>
+  </div>
+  <script type="application/json" id="map-data" set:html={JSON.stringify({ names, cats: PET_CATEGORIES })} />
 </Base>
+
+<script>
+  import { t } from '../i18n';
+  import { WorldMap, loadWorld, loadFaction, saveFaction, FACTION_MAP, type Faction, type MapPoint } from '../lib/worldmap';
+
+  const { names, cats } = JSON.parse(document.getElementById('map-data')!.textContent!) as {
+    names: Record<string, { n: string; c: string }>; cats: Record<string, { name: string; color: string }>;
+  };
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const map = new WorldMap($<HTMLCanvasElement>('map'));
+  const showPets = $<HTMLInputElement>('l-pets');
+  const showBosses = $<HTMLInputElement>('l-bosses');
+  const factionButtons = [...document.querySelectorAll<HTMLButtonElement>('#faction button')];
+  let faction = loadFaction();
+
+  async function draw(fit: boolean) {
+    const data = await loadWorld();
+    const key = FACTION_MAP[faction];
+    if (fit || map.key !== key) map.setMap(data.maps.find((m) => m.key === key)!);
+    const points: MapPoint[] = [];
+    if (showPets.checked)
+      for (const [id, byMap] of Object.entries(data.pets)) {
+        const p = names[id];
+        if (!p) continue;
+        for (const [x, y] of byMap[key] ?? []) points.push({ x, y, r: 2.5, color: (cats[p.c]?.color ?? '#888') + 'cc', title: p.n, data: { pet: id } });
+      }
+    if (showBosses.checked)
+      for (const b of data.bosses[key] ?? []) points.push({ x: b.x, y: b.y, r: 9, color: '#f1eadb', strong: false, label: '☠', title: b.name, data: { boss: b.name } });
+    map.setPoints(points);
+    // Auf den Inhalt einpassen, nicht auf alle Kacheln (die Ränder sind meist leer)
+    if (fit) map.fitPoints(points.length ? points : (data.bosses[key] ?? []));
+  }
+
+  map.onPick = (p) => {
+    const info = $('info');
+    info.hidden = !p;
+    if (!p) return;
+    const d = p.data as { pet?: string; boss?: string };
+    const img = $<HTMLImageElement>('i-img');
+    img.hidden = !d.pet;
+    if (d.pet) img.src = `/gen/pets/${d.pet}.png`;
+    $('i-name').textContent = p.title ?? '';
+    $('i-kind').textContent = d.pet ? `${t('map.pet')} · ${cats[names[d.pet].c]?.name ?? ''}` : t('map.boss');
+    $<HTMLAnchorElement>('i-link').href = d.pet ? `/datenbank/pets?pet=${d.pet}` : '/datenbank/feldbosse';
+  };
+
+  function setFaction(f: Faction) {
+    faction = f;
+    saveFaction(f);
+    for (const b of factionButtons) b.setAttribute('aria-pressed', String(b.dataset.faction === f));
+    $('info').hidden = true;
+    void draw(true);
+  }
+  for (const b of factionButtons) b.addEventListener('click', () => setFaction(b.dataset.faction as Faction));
+  showPets.addEventListener('change', () => draw(false));
+  showBosses.addEventListener('change', () => draw(false));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-zoom]'))
+    b.addEventListener('click', () => (b.dataset.zoom === 'fit' ? draw(true) : map.zoomBy(b.dataset.zoom === 'in' ? 1.5 : 1 / 1.5)));
+  setFaction(faction);
+</script>
+
+<style>
+  .head { display: flex; align-items: end; gap: 16px 32px; flex-wrap: wrap; padding-top: 32px; padding-bottom: 16px; }
+  .head h1 { margin: 0; }
+  .tools { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+  .seg .muted { font-weight: 400; }
+  .layers { display: flex; gap: 16px; }
+  .layers label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; color: var(--text-2); }
+  .layers input { min-height: 0; width: 18px; height: 18px; accent-color: var(--parch-100); }
+  .big { height: calc(100vh - 210px); min-height: 460px; }
+  .info {
+    position: absolute; left: 12px; bottom: 12px; z-index: 2; display: flex; gap: 12px; align-items: center;
+    padding: 10px 12px; border-radius: var(--r-well); background: rgba(23, 20, 31, 0.94); border: 1px solid var(--line);
+  }
+  .info img { width: 48px; height: 48px; border-radius: 8px; background: var(--well); }
+  .info > div { display: grid; line-height: 1.3; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-top: 12px; }
+  .legend > span { display: inline-flex; align-items: center; gap: 6px; }
+  .ring { width: 14px; height: 14px; border-radius: 50%; background: var(--parch-100); border: 2px solid var(--stone-950); }
+  @media (max-width: 760px) {
+    .tools { margin-left: 0; }
+    .seg .muted { display: none; }
+    .big { height: 66vh; }
+  }
+</style>

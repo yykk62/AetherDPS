@@ -37,6 +37,8 @@ public sealed partial class NowViewModel : ObservableObject
     [ObservableProperty] private double dpsCurrent = double.NaN;
     [ObservableProperty] private double dpsAverage = double.NaN;
     [ObservableProperty] private string dpsNeedle = "";
+    /// <summary>„Deine Boss-DPS“ oder „Deine DPS“ (ältere Läufe), siehe <see cref="RunComparison.BossMetric"/>.</summary>
+    [ObservableProperty] private string dpsLabel = Loc.T("now.your_dps");
     [ObservableProperty] private string dpsAverageText = "";
     [ObservableProperty] private double dpsBest = double.NaN;
     [ObservableProperty] private string dpsDelta = "";
@@ -68,11 +70,16 @@ public sealed partial class NowViewModel : ObservableObject
 
     /// <summary>Karte „Du“ rechts: dein Charakter und sein Verlauf.</summary>
     public SelfProgress Progress { get; }
+    /// <summary>Währungen dieser Sitzung (nur Vorschau).</summary>
+    public SessionEarnings Earnings { get; }
 
     public NowViewModel(RunArchive archive, TrackingMode mode, TimerService timers, ChecklistService checklist,
-        FieldBosses fieldBosses, MeterSettings settings, SelfProgress progress)
+        FieldBosses fieldBosses, MeterSettings settings, SelfProgress progress, SessionEarnings earnings, Commissions commissions)
     {
+        this.commissions = commissions;
+        commissions.Changed += (_, _) => nextShownAt = DateTime.MinValue;   // neue Auftragsliste sofort zeigen
         Progress = progress;
+        Earnings = earnings;
         this.archive = archive;
         this.mode = mode;
         this.timers = timers;
@@ -137,12 +144,13 @@ public sealed partial class NowViewModel : ObservableObject
         DpsHistory = cmp.DpsHistory;
         DpsAverage = cmp.DpsAverage;
         DpsBest = cmp.DpsBest;
-        DpsCurrent = user?.Dps ?? double.NaN;
-        DpsNeedle = user is null ? "" : Loc.T("now.scale_today", Format.CompactFixed(user.Dps) + "/s");
+        DpsCurrent = cmp.UserDps;
+        DpsNeedle = user is null ? "" : Loc.T("now.scale_today", Format.CompactFixed(cmp.UserDps) + "/s");
+        DpsLabel = Loc.T(cmp.BossMetric ? "now.your_boss_dps" : "now.your_dps");
         DpsAverageText = double.IsFinite(DpsAverage) ? Loc.T("now.scale_avg", Format.CompactFixed(DpsAverage) + "/s") : "";
         if (user is not null && double.IsFinite(DpsAverage) && DpsAverage > 0)
         {
-            double diff = (user.Dps / DpsAverage - 1) * 100;
+            double diff = (cmp.UserDps / DpsAverage - 1) * 100;
             DpsDeltaGood = diff >= 0;
             DpsDelta = (diff >= 0 ? "+" : "−") + Math.Abs(diff).ToString("0", Loc.Culture) + " %";
         }
@@ -164,6 +172,8 @@ public sealed partial class NowViewModel : ObservableObject
         foreach (var row in PlayerRows.From(run)) Players.Add(row);
     }
 
+    private readonly Commissions commissions;
+
     private void ShowNext(DateTime now)
     {
         Next.Clear();
@@ -180,6 +190,17 @@ public sealed partial class NowViewModel : ObservableObject
             int done = items.Count(i => checklist.IsDone(i, now));
             var reset = checklist.NextReset(period, now);
             Next.Add(new NextRow("checklist", Loc.T(key), Loc.T("now.next_reset", Left(reset - now)), Loc.T("now.next_done", done, items.Count), false));
+        }
+
+        // Aufträge (Vorschau): aus der Auftragsliste des Spiels; vor ihrem Reset (05:00, nicht 09:00) gilt sie als 0
+        if (Earnings.Available && commissions.Current is { } list)
+        {
+            var last = ChecklistService.LastDailyReset(now, Commissions.ResetHour);
+            var reset = last.AddDays(1);
+            bool stale = list.At < last;
+            int done = stale ? 0 : Math.Min(list.CompletedToday, Commissions.PerDay);
+            var detail = !stale && list.Accepted > 0 ? Loc.T("now.commissions_accepted", list.Accepted) : Loc.T("now.next_reset", Left(reset - now));
+            Next.Add(new NextRow("scroll", Loc.T("now.commissions"), detail, Loc.T("now.next_done", done, Commissions.PerDay), false));
         }
 
         var alive = fieldBosses.Views(now).Where(v => v.Favorite && v.Status == FieldBossStatus.Alive).Take(2);

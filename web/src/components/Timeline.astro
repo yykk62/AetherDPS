@@ -1,0 +1,126 @@
+---
+// Zeitleiste: eine Zeile je Termin, die Spur zeigt die nächsten 12 Stunden (oder die Woche),
+// die goldene Nadel ist „jetzt“. Läuft etwas gerade, leuchtet es violett. Gezeichnet wird im Browser (lib/timeline.ts).
+import Icon from './Icon.astro';
+import { t } from '../i18n';
+import { describe, type TimelineRow } from '../lib/timeline-data';
+
+interface Props { rows: TimelineRow[]; compact?: boolean; limit?: number }
+const { rows, compact = false, limit } = Astro.props;
+---
+<div class:list={['tl', 'well', { compact }]} data-limit={limit} data-mode="day">
+  {!compact && (
+    <div class="tl-bar">
+      <div class="seg" role="group" aria-label={t('timer.range')}>
+        <button type="button" data-mode="day" aria-pressed="true">{t('timer.next12h')}</button>
+        <button type="button" data-mode="week" aria-pressed="false">{t('timer.week')}</button>
+      </div>
+      <p class="muted small tl-tz">{t('common.localTime')}</p>
+    </div>
+  )}
+  <div class="tl-head" aria-hidden="true">
+    <span></span>
+    <div class="tl-axis"></div>
+    <span></span>
+  </div>
+  <ol class="tl-rows">
+    {rows.map((r) => (
+      <li class:list={['tl-row', `g-${r.group}`, { est: !r.confirmed }]} data-schedule={JSON.stringify(r.schedule)}>
+        <div class="tl-name">
+          <Icon name={r.icon} size={30} />
+          {compact ? (
+            <span class="tl-title"><strong>{r.name}</strong>{r.sub && <span class="tl-sub">{r.sub}</span>}</span>
+          ) : (
+            <details>
+              <summary class="tl-title"><strong>{r.name}</strong>{r.sub && <span class="tl-sub">{r.sub}</span>}</summary>
+              <div class="tl-more">
+                <p>{r.note}</p>
+                <p class="muted">{describe(r.schedule)} {t('common.serverTime')}{!r.confirmed && <> · <span class="tag est">{t('common.unconfirmed')}</span> {t('common.unconfirmedHint')}</>}</p>
+              </div>
+            </details>
+          )}
+        </div>
+        <div class="tl-track" aria-hidden="true"></div>
+        <div class="tl-next"><span class="tl-at"></span><span class="tl-left"></span></div>
+      </li>
+    ))}
+  </ol>
+  {!compact && <p class="tl-legend small muted"><span class="li"><span class="lg now"></span>{t('timer.legendNow')}</span><span class="li"><span class="lg live"></span>{t('timer.legendLive')}</span><span class="li"><span class="lg est"></span>{t('timer.legendEst')}</span></p>}
+</div>
+
+<script>
+  import { mountTimelines } from '../lib/timeline';
+  mountTimelines();
+</script>
+
+<style>
+  .tl { padding: 8px 0 4px; --name: 290px; --next: 168px; }
+  .tl.compact { --name: 240px; --next: 150px; }
+  .tl-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 20px 14px; border-bottom: 1px solid var(--line-well); }
+  .tl-tz { margin: 0 0 0 auto; }
+  .tl-head, .tl-row { display: grid; grid-template-columns: var(--name) 1fr var(--next); align-items: center; gap: 16px; padding: 0 20px; }
+  .tl-head { height: 34px; }
+  .tl-axis, .tl-track { position: relative; height: 100%; }
+  .tl-rows { list-style: none; margin: 0; padding: 0; position: relative; }
+  .tl-row { min-height: 58px; border-top: 1px solid var(--line-well); }
+  .tl-row:first-child { border-top-color: transparent; }
+  .tl-track { height: 30px; }
+  .tl-name { display: flex; gap: 12px; align-items: flex-start; min-width: 0; padding: 12px 0; }
+  .tl-name > :global(img) { margin-top: 2px; }
+  .tl-name details { min-width: 0; flex: 1; }
+  .tl-title { display: flex; flex-direction: column; line-height: 1.25; cursor: default; list-style: none; }
+  summary.tl-title { cursor: pointer; }
+  summary.tl-title::-webkit-details-marker { display: none; }
+  summary.tl-title { position: relative; padding-right: 22px; }
+  summary.tl-title::after { content: ''; position: absolute; right: 4px; top: 0.4em; display: inline-block; width: 6px; height: 6px; border: solid var(--stone-400); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.2s; }
+  details[open] summary.tl-title::after { transform: translateY(3px) rotate(-135deg); }
+  .tl-title strong { font-weight: 600; color: var(--parch-50); }
+  .tl-sub { color: var(--muted); font-size: 0.85rem; }
+  .tl-more { font-size: 0.92rem; color: var(--text-2); padding-top: 8px; }
+  .tl-more p { margin: 0 0 6px; }
+  .tl-next { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; text-align: right; }
+  .tl-at { color: var(--text-2); font-size: 0.9rem; }
+  .tl-left { font: 600 1.15rem/1.3 var(--font-display); font-stretch: 87.5%; color: var(--parch-50); }
+  .tl-row.live .tl-left { color: var(--phase); }
+
+  /* Achse und Spuren (Elemente erzeugt lib/timeline.ts) */
+  .tl :global(.tick) { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-well); }
+  .tl :global(.tick.major) { background: var(--line); }
+  .tl :global(.tick-label) { position: absolute; bottom: 6px; transform: translateX(-50%); font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  .tl :global(.tick-label.day) { color: var(--text-2); font-weight: 600; }
+  .tl-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line-well); }
+  .tl :global(.mark) {
+    position: absolute; top: 50%; height: 12px; min-width: 3px; transform: translateY(-50%);
+    background: var(--stone-500); border-radius: 2px;
+  }
+  .tl :global(.mark.past) { opacity: 0.35; }
+  .tl :global(.mark.on) { background: var(--phase); box-shadow: 0 0 10px rgba(168, 152, 255, 0.6); }
+  .tl-row.est :global(.mark) { background: repeating-linear-gradient(90deg, var(--stone-500) 0 4px, transparent 4px 7px); border: 1px solid var(--stone-500); }
+  .tl-row.est :global(.mark.on) { background: repeating-linear-gradient(90deg, var(--phase) 0 4px, transparent 4px 7px); border-color: var(--phase); }
+  .tl :global(.mark-label) { position: absolute; top: -6px; transform: translateX(-50%); font-size: 0.75rem; line-height: 1.3; padding: 0 3px; border-radius: 2px; background: var(--well); color: var(--text-2); white-space: nowrap; pointer-events: none; z-index: 3; }
+  .tl :global(.edge) { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 0.75rem; color: var(--muted); background: var(--well); padding: 0 0 0 6px; white-space: nowrap; }
+  .tl-row.live { background: linear-gradient(90deg, rgba(168, 152, 255, 0.07), transparent 60%); }
+
+  /* Jetzt-Nadel über alle Zeilen */
+  .tl :global(.needle) { position: absolute; top: -14px; bottom: -14px; width: 2px; margin-left: -1px; background: var(--self); box-shadow: 0 0 8px rgba(237, 187, 95, 0.45); z-index: 2; pointer-events: none; }
+  .tl :global(.needle-label) { position: absolute; top: 4px; transform: translateX(-50%); font-size: 0.78rem; font-weight: 600; color: var(--stone-900); background: var(--self); padding: 0 6px; border-radius: var(--r-tag); z-index: 3; white-space: nowrap; }
+
+  .tl-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin: 8px 20px 10px; }
+  .li { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .lg { display: inline-block; width: 18px; height: 10px; border-radius: 2px; }
+  .lg.now { width: 2px; height: 14px; background: var(--self); }
+  .lg.live { background: var(--phase); }
+  .lg.est { border: 1px solid var(--stone-500); background: repeating-linear-gradient(90deg, var(--stone-500) 0 4px, transparent 4px 7px); }
+
+  @media (max-width: 860px) {
+    .tl, .tl.compact { --name: 1fr; }
+    .tl-head { grid-template-columns: 1fr; padding: 0 16px; }
+    .tl-head > span { display: none; }
+    .tl-row { grid-template-columns: 1fr auto; grid-template-areas: 'name next' 'track track'; gap: 0 12px; padding: 0 16px 10px; }
+    .tl-name { grid-area: name; padding-bottom: 6px; }
+    .tl-next { grid-area: next; }
+    .tl-track { grid-area: track; }
+    .tl-bar { padding: 10px 16px 14px; }
+    .tl-tz { margin: 0; flex-basis: 100%; }
+  }
+</style>

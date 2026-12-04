@@ -2,11 +2,18 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AetherDPS.Engine;
 
 public sealed record ArchivedPlayer(long PlayerId, string Name, bool IsUser, int ClassId, long Damage, double Dps,
-    double Share, int Deaths, double ActivityPercent, List<RunSkill> Skills, List<RunBuff> Buffs, long DamageTaken = 0);
+    double Share, int Deaths, double ActivityPercent, List<RunSkill> Skills, List<RunBuff> Buffs, long DamageTaken = 0,
+    long BossDamage = 0, double BossSeconds = 0)
+{
+    /// <summary>Schaden auf Bosse durch Bosskampfzeit; null bei Läufen ohne Boss und bei Läufen vor dem 19.10.2026.</summary>
+    [JsonIgnore]
+    public double? BossDps => BossSeconds > 0 && BossDamage > 0 ? BossDamage / BossSeconds : null;
+}
 
 public sealed record ArchivedRun(
     string Id, DateTime StartedAt, double DurationSeconds, double CombatSeconds, string Name,
@@ -61,6 +68,16 @@ public sealed class RunArchive
         var merge = MeterFilter.Apply(lines, roster, settings);
 
         var byId = snapshot.Players.ToDictionary(p => (long)p.PlayerId);
+        // Beschwörungen gehören ihrem Besitzer, auch am Boss
+        var owner = merge.MergedInto.SelectMany(kv => kv.Value.Select(summon => (summon, kv.Key))).ToDictionary(x => x.summon, x => x.Key);
+        var bossList = snapshot.Bosses.Select(b => b.Players is null ? b : b with
+        {
+            Players = b.Players
+                .GroupBy(bp => owner.GetValueOrDefault(bp.PlayerId, bp.PlayerId))
+                .Select(g => new RunBossPlayer(g.Key, g.Sum(x => x.Damage), g.Max(x => x.Seconds)))
+                .OrderByDescending(x => x.Damage).ToList(),
+        }).ToList();
+        var significant = bossList.Where(b => b.IsSignificant(snapshot.TotalDamage)).ToList();
         var players = merge.Lines
             .Where(l => l.IsIdentified || l.DamagePercentage > 1)
             .Select(l =>
@@ -70,17 +87,22 @@ public sealed class RunArchive
                     l.DamagePercentage, raw?.Deaths ?? 0, raw?.ActivityPercent ?? 0,
                     tracker.Skills((int)l.PlayerId, merge.MergedInto.GetValueOrDefault(l.PlayerId)).Take(12).ToList(),
                     tracker.Buffs((int)l.PlayerId).Take(10).ToList(),
-                    raw?.DamageTaken ?? 0);
+                    raw?.DamageTaken ?? 0,
+                    significant.Sum(b => b.Players?.FirstOrDefault(bp => bp.PlayerId == l.PlayerId)?.Damage ?? 0),
+                    significant.Sum(b => b.Players?.FirstOrDefault(bp => bp.PlayerId == l.PlayerId)?.Seconds ?? 0));
             })
             .ToList();
+        // Am Boss nur, wer auch in der Liste steht (Gruppenmodus: keine Fremden)
+        var shown = players.Select(p => p.PlayerId).ToHashSet();
+        bossList = bossList.Select(b => b.Players is null ? b : b with { Players = b.Players.Where(bp => shown.Contains(bp.PlayerId)).ToList() }).ToList();
 
-        var bosses = snapshot.Bosses.Where(b => b.IsSignificant(snapshot.TotalDamage)).ToList();
+        var bosses = bossList.Where(b => b.IsSignificant(snapshot.TotalDamage)).ToList();
         var lastKill = bosses.LastOrDefault(b => b.Killed) ?? bosses.LastOrDefault();
         return new ArchivedRun(
             snapshot.StartedAt.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture),
             snapshot.StartedAt, snapshot.Elapsed.TotalSeconds, snapshot.CombatTime.TotalSeconds,
             snapshot.Dungeon ?? lastKill?.Name ?? Loc.T("runs.unnamed"), players.Sum(p => p.Damage), players.Sum(p => p.Dps), players,
-            snapshot.Bosses.ToList(), snapshot.DungeonId, snapshot.MapId, snapshot.InInstance);
+            bossList, snapshot.DungeonId, snapshot.MapId, snapshot.InInstance);
     }
 
     public IReadOnlyList<ArchivedRun> All()

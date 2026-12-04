@@ -1,0 +1,288 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AetherDPS.App.ViewModels"
+             xmlns:views="using:AetherDPS.App.Views"
+             xmlns:l="using:AetherDPS.App.Services"
+             x:Class="AetherDPS.App.Views.ReplayView"
+             x:DataType="vm:ReplayViewModel">
+
+  <!-- Kämpfe → Replays: links die Dungeon-Besuche, in der Mitte oben die Bosse des gewählten Besuchs als Karten, darunter
+       der Kampf von oben mit Zeitleiste; rechts was passiert ist (Tode, Stagger, große Flächen) und wer was gemacht hat. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.kill">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Good}" />
+    </Style>
+    <Style Selector="TextBlock.wipe">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="TextBlock.ev-death">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="TextBlock.ev-fail">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="TextBlock.ev-stagger">
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Phase}" />
+    </Style>
+    <Style Selector="TextBlock.ev-aoe">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Warn}" />
+    </Style>
+    <Style Selector="Ellipse.bossdot">
+      <Setter Property="Fill" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="Ellipse.bossdot.won">
+      <Setter Property="Fill" Value="{DynamicResource Signal.Good}" />
+    </Style>
+    <!-- Boss-Karten über der Karte: der gewählte hell umrandet -->
+    <Style Selector="Button.bosscard">
+      <Setter Property="Background" Value="{DynamicResource Surface.WellDeep}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line.Frame}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <Style Selector="Button.bosscard:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+    </Style>
+    <Style Selector="Button.bosscard.current /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface.Raised}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Text.Primary}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+    <Style Selector="Border.emblem">
+      <Setter Property="BorderBrush" Value="{DynamicResource Signal.Bad}" />
+    </Style>
+    <Style Selector="Border.emblem.won">
+      <Setter Property="BorderBrush" Value="{DynamicResource Signal.Good}" />
+    </Style>
+    <Style Selector="TextBlock.role">
+      <Setter Property="Foreground" Value="{DynamicResource Text.Muted}" />
+    </Style>
+    <Style Selector="TextBlock.role.final">
+      <Setter Property="Foreground" Value="{DynamicResource Accent.Phase}" />
+    </Style>
+    <Style Selector="Button.try">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinWidth" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Signal.Bad}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="Button.try.won">
+      <Setter Property="BorderBrush" Value="{DynamicResource Signal.Good}" />
+    </Style>
+    <Style Selector="Button.try.current /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface.Hover}" />
+    </Style>
+    <Style Selector="TextBlock.ev-wipe">
+      <Setter Property="Foreground" Value="{DynamicResource Signal.Bad}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <StackPanel IsVisible="{Binding IsEmpty}" Spacing="8" MaxWidth="600" HorizontalAlignment="Left" Margin="32,28,32,0">
+      <TextBlock Classes="display" Text="{l:T replay.empty_title}" />
+      <TextBlock Classes="lead" Text="{l:T replay.empty_text}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="250,*" IsVisible="{Binding !IsEmpty}">
+      <!-- ── Dungeon-Besuche ───────────────────────────────────── -->
+      <Border BorderBrush="{DynamicResource Line.Frame}" BorderThickness="0,1,1,0">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="12,12,12,16" Spacing="14">
+            <TextBlock Classes="section" Text="{l:T replay.visits}" Margin="10,0,0,0" />
+            <ItemsControl ItemsSource="{Binding Files}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReplayFileRow">
+                  <Button Classes="runrow" Classes.current="{Binding IsSelected}"
+                          Command="{Binding $parent[UserControl].((vm:ReplayViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="small muted" Text="{Binding Meta}" />
+                      </StackPanel>
+                      <!-- je Boss ein Punkt: grün besiegt, rot nicht -->
+                      <ItemsControl Grid.Column="1" ItemsSource="{Binding Bosses}" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:Boolean">
+                            <Ellipse Width="7" Height="7" Classes="bossdot" Classes.won="{Binding}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="small muted" Text="{l:T replay.local_note}" TextWrapping="Wrap" Margin="10,6,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- ── Versuch ───────────────────────────────────────────── -->
+      <!-- ── Versuch: links die Karte mit Zeitleiste, rechts was passiert ist und wer was gemacht hat ── -->
+      <Grid Grid.Column="1" ColumnDefinitions="*,340">
+        <Border BorderBrush="{DynamicResource Line.Frame}" BorderThickness="0,1,0,0">
+          <DockPanel Margin="24,16,16,16">
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+              <!-- die Bosse dieses Besuchs -->
+              <ItemsControl ItemsSource="{Binding Bosses}" Margin="0,0,-8,10">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ReplayBossCard">
+                    <Button Classes="bosscard" Classes.current="{Binding IsSelected}"
+                            Command="{Binding $parent[UserControl].((vm:ReplayViewModel)DataContext).SelectBossCommand}" CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                        <!-- Wappen: Farbe je Boss, Ring grün besiegt / rot nicht -->
+                        <Border Grid.RowSpan="2" Classes="emblem" Classes.won="{Binding Kill}" Width="44" Height="44" CornerRadius="22"
+                                BorderThickness="2" Padding="2" VerticalAlignment="Top" Margin="0,0,10,0">
+                          <Border CornerRadius="18" Background="{Binding Brush}">
+                            <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="18"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          </Border>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                          <TextBlock Classes="small role" Classes.final="{Binding IsFinal}" Text="{Binding Role}" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding Short}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                          <TextBlock Classes="small" Classes.kill="{Binding Kill}" Classes.wipe="{Binding !Kill}" Text="{Binding Result}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <!-- mehrere Versuche am selben Boss -->
+                        <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Tries}" IsVisible="{Binding HasTries}" Margin="0,6,0,0">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ReplayAttemptRow">
+                              <Button Classes="try" Classes.won="{Binding Kill}" Classes.current="{Binding IsSelected}" Content="{Binding Number}"
+                                      ToolTip.Tip="{Binding Tip}"
+                                      Command="{Binding $parent[UserControl].((vm:ReplayViewModel)DataContext).SelectAttemptCommand}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="title" Text="{Binding Verdict}" TextWrapping="Wrap" />
+              <TextBlock Classes="wipe" Text="{Binding Cause}" IsVisible="{Binding HasCause}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Classes="secondary" Text="{Binding Summary}" TextWrapping="Wrap" />
+              <TextBlock Classes="small muted" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,10,0,0">
+              <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                <Button Classes="cta" Command="{Binding TogglePlayCommand}" Content="{Binding PlayText}" MinWidth="110" />
+                <Button Grid.Column="1" Classes="quiet" Command="{Binding CycleSpeedCommand}" Content="{Binding SpeedText}" Margin="8,0,0,0" ToolTip.Tip="{l:T replay.speed_tip}" />
+                <TextBlock Grid.Column="2" Classes="small muted" Text="{l:T replay.keys_hint}" VerticalAlignment="Center" Margin="14,0,8,0" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3" Classes="num secondary" Text="{Binding TimeText}" VerticalAlignment="Center" />
+              </Grid>
+              <views:ReplayTimeline Replay="{Binding Replay}" Analysis="{Binding Analysis}" TimeMs="{Binding TimeMs}"
+                                    SeekCommand="{Binding SeekCommand}" FontFamily="{DynamicResource Font.Ui}" />
+              <!-- Fähigkeiten des Bosses: Farbe wie auf Karte und Zeitleiste, wie oft, was sie tut (Tooltip) -->
+              <StackPanel Spacing="6" IsVisible="{Binding HasAbilities}">
+                <TextBlock Classes="small muted" Text="{l:T replay.abilities}" />
+                <ItemsControl ItemsSource="{Binding AbilityChips}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ReplayAbilityChip">
+                      <Border Background="{DynamicResource Surface.WellDeep}" CornerRadius="10" Padding="9,4" Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <Ellipse Width="9" Height="9" Fill="{Binding Brush}" VerticalAlignment="Center" />
+                          <TextBlock Classes="small" Text="{Binding Name}" FontWeight="Medium" Classes.wipe="{Binding IsWipe}" />
+                          <TextBlock Classes="small muted num" Text="{Binding Count}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+
+            <Border Classes="well" Padding="0" ClipToBounds="True">
+              <views:ReplayCanvas Replay="{Binding Replay}" Analysis="{Binding Analysis}" TimeMs="{Binding TimeMs}"
+                                  YouLabel="{l:T now.you}" StaggerLabel="{l:T replay.stagger_label}" FontFamily="{DynamicResource Font.Ui}" />
+            </Border>
+          </DockPanel>
+        </Border>
+
+        <Border Grid.Column="1" BorderBrush="{DynamicResource Line.Frame}" BorderThickness="1,1,0,0">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="14,16,16,16" Spacing="18">
+              <!-- was passiert ist (Klick springt hin) -->
+              <StackPanel Spacing="4">
+                <TextBlock Classes="section" Text="{l:T replay.events}" Margin="0,0,0,4" />
+                <ItemsControl ItemsSource="{Binding Events}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ReplayEventLine">
+                        <Button Classes="icon" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,4"
+                                Command="{Binding $parent[UserControl].((vm:ReplayViewModel)DataContext).SeekCommand}" CommandParameter="{Binding}">
+                          <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="num small muted" Text="{Binding Time}" MinWidth="40" Margin="0,0,10,0" TextAlignment="Right" />
+                            <TextBlock Grid.Column="1" Classes="small" Classes.ev-death="{Binding Kind, Converter={x:Static vm:ReplayConv.Is}, ConverterParameter=death}"
+                                       Classes.ev-fail="{Binding Kind, Converter={x:Static vm:ReplayConv.Is}, ConverterParameter=fail}"
+                                       Classes.ev-stagger="{Binding Kind, Converter={x:Static vm:ReplayConv.Is}, ConverterParameter=stagger}"
+                                       Classes.ev-aoe="{Binding Kind, Converter={x:Static vm:ReplayConv.Is}, ConverterParameter=aoe}"
+                                       Classes.ev-wipe="{Binding Kind, Converter={x:Static vm:ReplayConv.Is}, ConverterParameter=wipe}"
+                                       Text="{Binding Text}" TextWrapping="Wrap" />
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+              </StackPanel>
+              <!-- wer was gemacht hat -->
+              <StackPanel Spacing="2">
+                <Grid ColumnDefinitions="*,52,56,50,54,16" Margin="6,0,6,6">
+                  <TextBlock Classes="section" Text="{l:T replay.players}" />
+                  <TextBlock Grid.Column="1" Classes="small muted num" Text="{l:T replay.col_dps}" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="2" Classes="small muted num" Text="{l:T replay.col_taken}" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="3" Classes="small muted num" Text="{l:T replay.col_aoe}" VerticalAlignment="Bottom" ToolTip.Tip="{l:T replay.col_aoe_tip}" />
+                  <TextBlock Grid.Column="4" Classes="small muted num" Text="{l:T replay.col_stagger}" VerticalAlignment="Bottom" />
+                  <TextBlock Grid.Column="5" Classes="small muted num" Text="†" VerticalAlignment="Bottom" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding PlayerLines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ReplayPlayerLine">
+                      <Grid ColumnDefinitions="*,52,56,50,54,16" Margin="6,4">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Ellipse Width="9" Height="9" Fill="{Binding Brush}" VerticalAlignment="Center" />
+                          <TextBlock Classes="small" Text="{Binding Name}" Classes.self="{Binding IsUser}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="small muted" Text="{Binding Joined}" IsVisible="{Binding IsLate}" ToolTip.Tip="{Binding JoinedTip}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Classes="small num" Text="{Binding Dps}" />
+                        <TextBlock Grid.Column="2" Classes="small num secondary" Text="{Binding Taken}" />
+                        <TextBlock Grid.Column="3" Classes="small num secondary" Text="{Binding Aoe}" />
+                        <TextBlock Grid.Column="4" Classes="small num secondary" Text="{Binding Stagger}" />
+                        <TextBlock Grid.Column="5" Classes="small num wipe" Text="{Binding Deaths}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Grid>
+  </Panel>
+</UserControl>

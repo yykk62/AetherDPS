@@ -166,7 +166,11 @@ public static class AppServices
         services.AddSingleton<TimerOverlayViewModel>();
         services.AddSingleton<ShellWindow>();
         services.AddSingleton<SelfProgress>();
+        services.AddSingleton<SessionEarnings>();
         services.AddSingleton<NowViewModel>();
+        services.AddSingleton<RadarViewModel>();
+        services.AddSingleton<ReplayViewModel>();
+        services.AddSingleton<PvpViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<StaggerWarningViewModel>();
         services.AddSingleton(sp => new CommunityService(sp.GetRequiredService<MeterSettings>(),
@@ -175,6 +179,16 @@ public static class AppServices
         services.AddSingleton(sp => new Armory { CacheDir = Path.Combine(sp.GetRequiredService<MeterOptions>().DataDir, "Profile") });
         services.AddSingleton<ProfileWatcher>();
         services.AddSingleton<CommunityController>();
+        services.AddSingleton(sp =>
+        {
+            var community = sp.GetRequiredService<CommunityService>();
+            return new CommunityData(sp.GetRequiredService<MeterSettings>(), sp.GetRequiredService<MeterOptions>(),
+                sp.GetRequiredService<FieldBosses>(), sp.GetRequiredService<RunTracker>(), sp.GetRequiredService<RunArchive>(),
+                sp.GetRequiredService<PartyRoster>(), sp.GetRequiredService<StaggerTracker>(), sp.GetRequiredService<DeathRecap>(),
+                sp.GetRequiredService<AetherDPS.Engine.Radar.BotRadar>(), sp.GetRequiredService<ZoneTracker>(),
+                sp.GetRequiredService<PatchDetector>(), sp.GetRequiredService<ProfileHistory>(), () => community.Api,
+                typeof(Program).Assembly.GetName().Version ?? new Version(0, 0, 0));
+        });
         return services;
     }
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 
 namespace AetherDPS.Engine.Capture;
@@ -30,11 +31,23 @@ public static class CaptureFile
 
     public static IEnumerable<RawChunk> Read(string path)
     {
-        foreach (var line in File.ReadLines(path))
+        foreach (var line in Lines(path))
         {
             if (TryParseLine(line, out var chunk))
                 yield return chunk;
         }
+    }
+
+    /// <summary>Zeilen eines Mitschnitts, auch gepackt (<c>.gz</c>, siehe <see cref="CaptureHousekeeping"/>).</summary>
+    public static IEnumerable<string> Lines(string path)
+    {
+        if (!path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var line in File.ReadLines(path)) yield return line;
+            yield break;
+        }
+        using var reader = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress), Encoding.UTF8);
+        while (reader.ReadLine() is { } line) yield return line;
     }
 
     public static bool TryParseLine(string line, out RawChunk chunk)

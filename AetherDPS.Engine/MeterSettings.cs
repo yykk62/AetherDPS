@@ -32,6 +32,15 @@ public sealed class MeterSettings
     /// <summary>Overlays nach Lage: Stadt Timer, Dungeon Kampfanzeige, Bosskampf zusätzlich Stagger. Standard: aus.</summary>
     public bool OverlaysBySituation { get; set; }
 
+    /// <summary>
+    /// Overlays nur zeigen, solange AION (oder AetherDPS selbst) im Vordergrund ist – am Desktop und in anderen
+    /// Programmen verschwinden sie. Standard: an (Wunsch 20.10.2026).
+    /// </summary>
+    public bool OverlaysOnlyInGame { get; set; } = true;
+
+    /// <summary>Overlays an fester Position: kein Verschieben mit der Maus, nur noch im Platzierungsmodus. Standard: aus (Wunsch 19.10.2026).</summary>
+    public bool OverlaysFixed { get; set; }
+
 
     /// <summary>Zuletzt erkannter eigener Charakter – damit der Name auch ohne Teleport stimmt.</summary>
     public string? CharacterName { get; set; }
@@ -100,6 +109,29 @@ public sealed class MeterSettings
     /// <summary>Anonymer Nutzungszähler: null = noch nicht gefragt, sonst die Antwort.</summary>
     public bool? UsageStats { get; set; }
 
+    /// <summary>
+    /// Community-Daten (vorerst nur Vorschau-Builds): Spieldaten ohne Namen an den AetherDPS-Server, für
+    /// Live-Feldboss-Timer je Server, Auslastung und Auswertungen über viele Läufe. null = noch nicht gefragt.
+    /// </summary>
+    public bool? CommunityData { get; set; }
+
+    /// <summary>
+    /// Testaufnahme (nur Vorschau-Builds): solange die App läuft, ALLE Rohdaten in Mitschnitte\aufnahme_*.txt schreiben
+    /// (wie die geführte Aufnahme, ohne Schritte). Für Testrunden, die hinterher mit aetherdps-cli ausgewertet werden.
+    /// Enthält Spielernamen, bleibt lokal. Seit 18.10.2026 zeichnen Vorschau-Builds immer auf; der Schalter bleibt nur für
+    /// alte Einstellungsdateien und <see cref="ApplyOverrides"/>.
+    /// </summary>
+    public bool TestCapture { get; set; }
+
+    /// <summary>
+    /// App-Schlüssel eines AetherDPS-Kontos (Konten-Server abgeschaltet): Läufe aus den Community-Daten werden zusätzlich
+    /// diesem Konto zugeordnet (persönlicher Verlauf auf aetherdps.com/konto). Leer = anonym.
+    /// </summary>
+    public string? AccountToken { get; set; }
+
+    /// <summary>UTC-Tag der letzten Gesundheitsmeldung der Community-Daten (höchstens eine je Tag).</summary>
+    public string? CommunityHealthDay { get; set; }
+
     /// <summary>UTC-Tag des letzten Zähler-Signals („2026-10-15“) – höchstens eins pro Tag.</summary>
     public string? LastPingDay { get; set; }
 
@@ -120,6 +152,16 @@ public sealed class MeterSettings
 
     /// <summary>Eigenes Profil alle paar Stunden bei NCSOFT abrufen und den Verlauf lokal festhalten (abschaltbar). Standard: an.</summary>
     public bool ProfileHistory { get; set; } = true;
+
+    /// <summary>Bot-Radar (nur Vorschau-Builds): liest mit, wer in der Nähe ist, und bewertet es. Standard: an.</summary>
+    public bool BotRadar { get; set; } = true;
+
+    /// <summary>Bot-Radar, Umgebung: zuletzt gewählte Ansicht und wie viele Wege wie lange zu sehen sind.</summary>
+    public bool RadarSurround { get; set; }
+    public int RadarTrailMinutes { get; set; } = 5;
+    /// <summary>Wege der auffälligsten N Spieler (0 = aller).</summary>
+    public int RadarTrailCount { get; set; } = 10;
+    public bool RadarAllNames { get; set; }
 
     /// <summary>Schon angezeigte Nachrichten an alle (Ids aus status.json).</summary>
     public List<string> SeenMessages { get; set; } = [];
@@ -148,6 +190,32 @@ public sealed class MeterSettings
         settings.ScreenshotText = LocalizeKeys(settings.ScreenshotText);
         settings.PlacementText = LocalizeKeys(settings.PlacementText);
         return settings;
+    }
+
+    /// <summary>
+    /// Vorbereitete Einstellungen für eine Testrunde (nur Vorschau-Builds): <c>vorschau-einstellungen.json</c> im Datenordner,
+    /// z. B. <c>{"TestCapture": true, "AutoTrack": true}</c>. Wird einmal übernommen, gespeichert und gelöscht. So überleben
+    /// sie auch eine ältere laufende Version, die unbekannte Felder beim Speichern weglassen würde.
+    /// </summary>
+    public IReadOnlyList<string> ApplyOverrides(string dataDir)
+    {
+        var file = Path.Combine(dataDir, "vorschau-einstellungen.json");
+        var applied = new List<string>();
+        if (!File.Exists(file)) return applied;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            foreach (var p in doc.RootElement.EnumerateObject())
+                if (typeof(MeterSettings).GetProperty(p.Name) is { CanWrite: true } prop)
+                {
+                    prop.SetValue(this, p.Value.Deserialize(prop.PropertyType));
+                    applied.Add(p.Name);
+                }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException) { }
+        Save();
+        try { File.Delete(file); } catch (IOException) { }
+        return applied;
     }
 
     private static string LocalizeKeys(string text)

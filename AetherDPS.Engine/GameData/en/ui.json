@@ -7,7 +7,11 @@
       "ariaDps": "Showing DPS",
       "ariaDamage": "Showing total damage",
       "both": "BOTH",
-      "ariaBoth": "Showing DPS and total damage"
+      "ariaBoth": "Showing DPS and total damage",
+      "hps": "HPS",
+      "totalHeal": "HEAL",
+      "ariaHps": "Showing raw healing per second (excludes passive regen)",
+      "ariaHeal": "Showing total raw healing (excludes passive regen)"
     }
   },
   "details": {
@@ -118,8 +122,11 @@
       "multiHitDamage": "Multi-Hit Damage",
       "multiHitHits": "Multi-Hits",
       "maxHp": "Max HP",
+      "damageReceived": "Damage Taken",
       "deaths": "Deaths",
-      "peakDps": "Peak DPS (5 s)"
+      "avgDps": "Avg DPS",
+      "peakDps": "Peak DPS",
+      "peakDpsTip": "The highest DPS over any 5 seconds of the fight"
     },
     "titleFor": "for",
     "titleVs": "vs",
@@ -171,6 +178,20 @@
       }
     },
     "fightTimeline": "Fight timeline",
+    "replay": {
+      "label": "Replay",
+      "title": "Replay",
+      "play": "Play replay",
+      "pause": "Pause",
+      "speed": "Playback speed",
+      "position": "Replay position",
+      "positionText": "{at} of {total}",
+      "exit": "End replay (show the whole fight)",
+      "wholeFightNote": "Damage Taken, Min / Max and buff uptimes show the whole fight.",
+      "moreSkills": "+{n} more, shown when paused",
+      "noHealTiming": "Healing in this fight has no times (an older version saved it): it shows the whole fight.",
+      "unavailable": "This fight was saved without hit times, so it cannot be replayed"
+    },
     "casts": "Casts",
     "resize": "Drag to resize",
     "healTimingNote": "No heal timing for this fight (recorded by an older version).",
@@ -258,22 +279,30 @@
       "dps": "DPS"
     },
     "showPing": "Show ping",
+    "showOdyle": "Show Odyle energy",
+    "odyleEnergy": "Odyle Energy",
     "showTtk": "Show time to kill estimate",
+    "showHealModes": "Show healing in the DPS/DMG button",
     "showTotalDps": "Show party total",
     "roundDps": "Shorten DPS to thousands (13k)",
     "showDpsSuffix": "Add /s to DPS",
     "autoHideMeter": "Hide when AION2 isn't focused",
+    "hideWhenGameClosed": "Hide while AION2 is closed",
     "showSuspendBtn": "Show pause capture button",
     "showLockBtn": "Show click-through lock button",
     "playerLimit": {
       "label": "Max players shown"
     },
+    "partyPresence": "Show A2Tools users in my party",
+    "shareBossTimers": "Share field boss timers",
     "debugLogging": "Debug logging",
     "quit": "Quit",
     "discord": {
       "title": "Discord",
       "activity": "Show what I'm playing in Discord",
-      "activityHint": "While AION2 is open, your Discord status shows your character's name, class, level and server, and the boss you are fighting. It goes through the Discord app on this computer; no account is needed."
+      "activityHint": "While AION2 is open, your Discord status shows your character's name, class, level and server, and the boss you are fighting. It goes through the Discord app on this computer; no account is needed. With Number in Discord set, it also shows your combat power or gear score.",
+      "stat": "Number in Discord",
+      "statHint": "The number your Discord status shows after your level."
     },
     "streamOverlay": {
       "title": "Streaming",
@@ -295,6 +324,14 @@
       "displayNamePlaceholder": "Your character name"
     },
     "version": "Version",
+    "update": {
+      "check": "Check for updates",
+      "checking": "Checking…",
+      "current": "Up to date",
+      "installing": "Updating…",
+      "available": "{version} is out",
+      "failed": "Couldn't check. Try again later."
+    },
     "theme": {
       "label": "Colour theme",
       "options": {
@@ -338,11 +375,16 @@
     "windowOpacity": {
       "label": "Background opacity"
     },
+    "titleOpacity": {
+      "label": "Title bar opacity"
+    },
     "meterOpacity": {
       "label": "Bar opacity"
     },
     "barPreview": "Preview",
-    "meterSaturation": {"label": "Bar colour strength"},
+    "meterSaturation": {
+      "label": "Bar colour strength"
+    },
     "bossNameSize": {
       "label": "Title size"
     },
@@ -380,8 +422,13 @@
       "reload": "Reload data",
       "toggle": "Show/Hide window",
       "pressKeys": "Press keys...",
-      "needModifiers": "Need 2+ modifiers",
-      "lock": "Lock/unlock overlay"
+      "tooManyKeys": "Up to 3 keys",
+      "plugins": "Bring back plugin windows",
+      "notSet": "Not set",
+      "restoreDefaults": "Restore defaults",
+      "hint": "Click a keybind, then press 1 to 3 keys. Esc cancels.",
+      "lock": "Lock/unlock overlay",
+      "openDesktop": "Desktop shortcuts"
     },
     "defaultMeterMode": {
       "label": "Starting target mode"
@@ -432,6 +479,7 @@
     },
     "debugLoggingLocked": "On while packet logging is on: packet logs need the debug log to be read.",
     "tips": {
+      "showOdyle": "Below the meter, your Odyle energy as the game shows it: basic (+charged). It updates at login, after a server transfer and when the energy changes. Until then, for example after restarting the meter, the last value seen shows dimmed.",
       "characterName": "Your in-game name and ID, so the meter knows which row is you. It is usually found on its own.",
       "device": "The network connection the meter reads game traffic from. Auto-detect finds it; pick one by hand if you use a VPN.",
       "lockedPort": "The adapter and port the game was found on.",
@@ -441,11 +489,13 @@
       "autoHideMeter": "The meter disappears while another window is in front of the game, and comes back with it.",
       "detailsMonitor": "Opens the Details window on the chosen display and keeps it there.",
       "showTtk": "Beside the battle timer, an estimate of how long the whole boss fight will take.",
+      "showHealModes": "The DPS/DMG button on the meter also cycles through healing per second and total healing.",
       "showTotalDps": "A bar under the rows with the party's combined DPS and damage.",
       "roundDps": "13,412 shows as 13k.",
       "showSuspendBtn": "A button on the meter that stops reading game traffic until you press it again.",
       "showLockBtn": "A button that makes the meter ignore the mouse, so clicks go through to the game.",
       "windowOpacity": "How see-through the meter's background is. Bars and text stay as they are.",
+      "titleOpacity": "How see-through the meter's title bar is, apart from the background under it. Until you move it, it follows the background.",
       "meterOpacity": "How solid the coloured damage bars are.",
       "meterSaturation": "How strong the bars' colours are: lower for softer, higher for more vivid.",
       "bossNameSize": "Size of the boss or target name above the bars.",
@@ -455,10 +505,15 @@
       "trainingMode": "In Train mode, which dummies the Details window shows: all of them together, or only the one you hit hardest.",
       "allTargetsWindow": "In All Targets mode, the meter adds up every target hit within this time of the latest hit.",
       "updateRate": "How often the meter's numbers refresh. Faster shows hits sooner but uses more CPU.",
+      "partyPresence": "Party members who also use A2Tools see a small A2 tag beside your name, and you see theirs. Anyone in your party using A2Tools can see it, so they'll know you use a third-party meter. Only hashes of character names and servers are sent.",
+      "shareBossTimers": "Shares field boss timers with other players through a2tools.app (and its partner Aion 2 Timers): the bosses on your map when you open it, and the field bosses you see killed, and their HP while you fight them. Only the server, the bosses, their times and HP are sent.",
       "debugLogging": "Writes a diagnostic log the developer can use to track down problems.",
       "saveRawPackets": "Records raw game traffic for bug reports. Debug logging turns on with it.",
       "globalHotkeys": "The keys below work anywhere, even while the game is in front. Off, they are released for other programs. On Linux your desktop registers them and may ask you to approve them.",
-      "pluginDevMode": "Loads plugins from folders on this computer, for building and testing them. They are not reviewed, so only load plugins you trust."
+      "pluginDevMode": "Loads plugins from folders on this computer, for building and testing them. They are not reviewed, so only load plugins you trust.",
+      "showMeter": "Off: only your plugins show. The meter keeps reading combat and uploading in the background. Bring it back here, with the show/hide hotkey, or with the meter button on a plugin window.",
+      "clearOnZone": "When the last fight leaves the meter after the zone changes. Every fight stays in History either way.",
+      "hideWhenGameClosed": "The meter hides while the game isn't running, and comes back when it starts."
     },
     "globalHotkeys": "Use keybinds",
     "hotkeyConsent": {
@@ -470,6 +525,8 @@
     },
     "keybindTaken": "Another program already uses these keys. Pick different keys.",
     "keybindShared": "Another action uses these keys. Pick different keys.",
+    "keybindUnset": "Your desktop hasn't given this a key yet. Set it in Desktop shortcuts.",
+    "keybindAssigned": "Your desktop uses {key}. Change it in Desktop shortcuts.",
     "plugins": {
       "title": "Plugins",
       "devMode": "Plugin developer mode",
@@ -497,7 +554,7 @@
       "installing": "Installing…",
       "installDone": "{name} {version} is installed.",
       "updatesAvailable": "Updates available: {list}",
-      "unreviewed": "Unreviewed",
+      "unreviewed": "Dev",
       "by": "by {author}",
       "consentTitle": "Install {name}?",
       "consentUpdateTitle": "Update {name}?",
@@ -507,14 +564,31 @@
       "permStorage": "Save its own data on this computer",
       "permNotify": "Show short messages in its window",
       "permWindow": "Show and hide its own window, without taking focus from the game",
+      "permWidgets": "Show small windows of its own, which you can move anywhere and lock in place",
+      "permBossTimers": "Read the field boss timers players share through a2tools.app",
       "permCharacter": "See your character's name, server, class and level",
       "permDecoder": "Read your own game data: {name}",
-      "permNone": "Nothing beyond showing its window"
+      "permNone": "Nothing beyond showing its window",
+      "enabled": "Enabled",
+      "enabledTip": "On: starts with the meter. Off: stays installed but doesn't run.",
+      "showMeter": "Show the DPS meter",
+      "hideClosed": "Hide while AION2 is closed",
+      "hideUnfocused": "Hide when AION2 isn't focused"
+    },
+    "clearOnZone": {
+      "label": "Clear the meter",
+      "options": {
+        "instance": "Entering or leaving a dungeon",
+        "any": "Any zone change",
+        "never": "Never (keep the last fight)"
+      }
     }
   },
   "support": {
     "button": "Support Me",
     "title": "Support the author on Ko-fi",
+    "linksHint": "Ko-fi, Patreon, Afdian and PayPal open their site in your browser. The crypto buttons copy an address.",
+    "perks": "Every $5 gives you 12 months of supporter perks, up to 2 years per payment. Use the code from your A2 Tools account page in your Ko-fi message, or the same email on Patreon.",
     "titleWechat": "Support the author on WeChat",
     "label": {
       "wechat": "WeChat"
@@ -527,6 +601,7 @@
     "aria": {
       "afdian": "Open Afdian",
       "kofi": "Open Ko-fi",
+      "patreon": "Open Patreon",
       "close": "Close support modal",
       "wechat": "Show WeChat QR code",
       "paypal": "Open PayPal",
@@ -536,16 +611,18 @@
     }
   },
   "battleTime": {
-    "analysing": "Monitoring data...",
+    "analysing": "Monitoring",
     "ttkTooltip": "Estimated length of the whole boss fight, from its remaining HP and the party's damage",
     "idle": "Idle",
-    "notRunning": "AION2 not running",
-    "suspended": "App suspended",
-    "waitingBoss": "Waiting for a boss"
+    "notRunning": "AION2 closed",
+    "suspended": "Suspended",
+    "waitingBoss": "No boss yet"
   },
   "meter": {
     "identifyingPlayer": "#{id}",
-    "dpsSuffix": "/s"
+    "a2toolsUser": "Uses A2Tools",
+    "dpsSuffix": "/s",
+    "others": "Others"
   },
   "skills": {
     "fallback": "Skill {code}",
@@ -563,7 +640,7 @@
   },
   "connection": {
     "auto": "Auto",
-    "detecting": "Detecting AION2 connection...",
+    "detecting": "Connecting...",
     "loopback": "Local Loopback"
   },
   "target": {
@@ -593,6 +670,8 @@
   },
   "presence": {
     "level": "Lv {level}",
+    "combatPower": "CP {cp}",
+    "gearScore": "GS {gs}",
     "fighting": "Fighting {boss}",
     "inGame": "In game",
     "elyos": "Elyos",
@@ -602,6 +681,11 @@
     "tierExpedition": "Expedition",
     "tierConquestNormal": "Conquest (Normal)",
     "tierConquestHard": "Conquest (Hard)"
+  },
+  "partyPromo": {
+    "title": "New: see A2Tools users in your party",
+    "text": "Party members who also use A2Tools get a small A2 tag beside their name, and you get one beside yours on their meter.",
+    "hint": "Anyone in your party who uses A2Tools will be able to see that you use a third-party meter. Only hashes of character names and servers are sent. You can change this any time in Settings."
   },
   "discordPromo": {
     "title": "New: Discord activity",
@@ -622,5 +706,13 @@
     "ask": "A2Tools DPS Meter needs Npcap to read the game's network traffic, and Npcap is missing or not working.\n\nInstall it now? The meter downloads Npcap's installer from npcap.com and opens it. Once Npcap is installed, the meter starts capturing by itself.\n\nChoose No to install it yourself from https://npcap.com/#download",
     "downloadFailed": "Npcap's installer could not be downloaded ({error}).\n\nInstall it yourself from https://npcap.com/#download, then open the meter again.",
     "stillMissing": "Npcap is still not working. If its installer was closed before it finished, install Npcap from https://npcap.com/#download, then open the meter again."
+  },
+  "pluginUpdatePrompt": {
+    "title": "A2Tools - Plugin Update",
+    "one": "A plugin update is available:",
+    "many": "Plugin updates are available:",
+    "alsoAsks": "The new version also asks to:",
+    "updateNow": "Update now?",
+    "failed": "Couldn't update:"
   }
 }

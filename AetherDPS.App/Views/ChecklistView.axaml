@@ -5,8 +5,8 @@
              x:Class="AetherDPS.App.Views.ChecklistView"
              x:DataType="vm:ChecklistViewModel">
 
-  <!-- Welt › Checkliste: täglich und wöchentlich nebeneinander, je mit großem Fortschritt
-       („4/9“ und sich füllende Spur) und der Zeit bis zum Reset. Anlegen und Reset-Zeiten darunter. -->
+  <!-- Welt › Checkliste: täglich und wöchentlich als Gruppen nebeneinander, je mit großem Fortschritt
+       („4/9“ und sich füllende Spur) und der Zeit bis zum Reset. Anlegen und Reset-Zeiten als Gruppen darunter. -->
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="vm:ChecklistRow">
       <Grid Classes="checkrow" ColumnDefinitions="*,Auto" Background="Transparent">
@@ -21,29 +21,31 @@
   </UserControl.DataTemplates>
 
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="24" Margin="32,10,32,28">
-      <Grid ColumnDefinitions="*,20,*">
-        <Border Classes="well" VerticalAlignment="Top">
+    <StackPanel Spacing="16" Margin="24,12,24,28">
+      <Grid ColumnDefinitions="*,16,*">
+        <Border Classes="panel" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="section" Text="{l:T check.daily}" />
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Image Source="{l:Icon sun, Size=20}" Width="20" Height="20" Margin="0,2,10,0" VerticalAlignment="Top" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Classes="panelhead" Text="{l:T check.daily}" />
                 <TextBlock Classes="small muted" Text="{Binding DailyInfo}" />
               </StackPanel>
-              <TextBlock Grid.Column="1" Classes="reading" Text="{Binding DailyProgress}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="reading" Text="{Binding DailyProgress}" VerticalAlignment="Center" />
             </Grid>
             <ProgressBar Classes="fill" Value="{Binding DailyPercent}" />
             <ItemsControl ItemsSource="{Binding Daily}" Margin="0,4,0,0" />
           </StackPanel>
         </Border>
-        <Border Grid.Column="2" Classes="well" VerticalAlignment="Top">
+        <Border Grid.Column="2" Classes="panel" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="section" Text="{l:T check.weekly}" />
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Image Source="{l:Icon calendar, Size=20}" Width="20" Height="20" Margin="0,2,10,0" VerticalAlignment="Top" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Classes="panelhead" Text="{l:T check.weekly}" />
                 <TextBlock Classes="small muted" Text="{Binding WeeklyInfo}" />
               </StackPanel>
-              <TextBlock Grid.Column="1" Classes="reading" Text="{Binding WeeklyProgress}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="reading" Text="{Binding WeeklyProgress}" VerticalAlignment="Center" />
             </Grid>
             <ProgressBar Classes="fill" Value="{Binding WeeklyPercent}" />
             <ItemsControl ItemsSource="{Binding Weekly}" Margin="0,4,0,0" />
@@ -51,17 +53,26 @@
         </Border>
       </Grid>
 
-      <Grid ColumnDefinitions="*,36,*">
+      <Grid ColumnDefinitions="*,16,*">
+        <Border Classes="panel tight" VerticalAlignment="Top">
         <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="{l:T check.add_title}" />
+          <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+            <Image Source="{l:Icon plus, Size=20}" />
+            <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T check.add_title}" />
+          </Grid>
           <TextBox Text="{Binding NewText}" Watermark="{l:T check.add_hint}" />
           <StackPanel Orientation="Horizontal" Spacing="12">
             <CheckBox IsChecked="{Binding NewIsWeekly}" Content="{l:T check.weekly_short}" />
             <Button Classes="quiet" Content="{l:T check.add}" Command="{Binding AddCommand}" />
           </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="2" Spacing="8">
-          <TextBlock Classes="section" Text="{l:T check.resets}" />
+        </Border>
+        <Border Grid.Column="2" Classes="panel tight" VerticalAlignment="Top">
+        <StackPanel Spacing="8">
+          <Grid Classes="panelhead" ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+            <Image Source="{l:Icon clock, Size=20}" />
+            <TextBlock Grid.Column="1" Classes="panelhead" Text="{l:T check.resets}" />
+          </Grid>
           <Grid ColumnDefinitions="Auto,12,Auto,8,Auto" RowDefinitions="Auto,8,Auto">
             <TextBlock Classes="secondary" Text="{l:T check.daily_reset}" VerticalAlignment="Center" />
             <ComboBox Grid.Column="2" ItemsSource="{Binding Hours}" SelectedIndex="{Binding DailyHour}" Width="90" />
@@ -71,6 +82,7 @@
           </Grid>
           <TextBlock Classes="small muted" Text="{l:T check.reset_note}" TextWrapping="Wrap" />
         </StackPanel>
+        </Border>
       </Grid>
     </StackPanel>
   </ScrollViewer>

@@ -14,8 +14,7 @@ public sealed partial class GameHotkey : IDisposable
 {
     private const uint ModNoRepeat = 0x4000;
     private const uint WmHotkey = 0x0312, PmRemove = 0x0001;
-    private const uint VkEscape = 0x1B, VkReturn = 0x0D;
-    private static readonly string[] GameProcessNames = ["AION2"];
+    private const uint VkEscape = 0x1B, VkReturn = 0x0D, VkF8 = 0x77;
 
     private sealed class Slot(int id, int debounceMs, Func<(uint Mods, uint Key)> combo, Action<IntPtr> fire)
     {
@@ -29,7 +28,6 @@ public sealed partial class GameHotkey : IDisposable
     }
 
     private readonly Thread thread;
-    private readonly int ownProcessId = Environment.ProcessId;
     private readonly Slot[] slots;
     private volatile bool running = true;
 
@@ -54,6 +52,11 @@ public sealed partial class GameHotkey : IDisposable
     /// </summary>
     public static volatile bool PlacementActive;
 
+    /// <summary>F8 setzt eine Marke in der Testaufnahme (nur solange sie läuft, sonst bleibt F8 dem Spiel).</summary>
+    public static volatile bool MarkActive;
+
+    public event EventHandler? MarkPressed;
+
     public GameHotkey(MeterSettings settings)
     {
         slots =
@@ -69,6 +72,8 @@ public sealed partial class GameHotkey : IDisposable
                 _ => PlacementDonePressed?.Invoke(this, EventArgs.Empty)),
             new Slot(0xA6, 300, () => PlacementActive ? (0u, VkReturn) : (0u, 0u),
                 _ => PlacementDonePressed?.Invoke(this, EventArgs.Empty)),
+            new Slot(0xA7, 600, () => MarkActive ? (0u, VkF8) : (0u, 0u),
+                _ => MarkPressed?.Invoke(this, EventArgs.Empty)),
         ];
         thread = new Thread(Loop) { IsBackground = true, Name = "GameHotkey" };
         thread.Start();
@@ -86,7 +91,7 @@ public sealed partial class GameHotkey : IDisposable
                 if (clock.ElapsedMilliseconds - lastCheck >= 250)
                 {
                     lastCheck = clock.ElapsedMilliseconds;
-                    bool wanted = !Suspended && IsGameOrOverlayInForeground();
+                    bool wanted = !Suspended && GameFocus.GameOrOwnInForeground();
                     if (wanted) notWanted.Restart();
                     // Erst nach 1 s ohne Spiel im Vordergrund freigeben – kurze Fokuswechsel
                     // (z. B. beim Einblenden des Overlays) sollen nicht neu registrieren.
@@ -126,23 +131,6 @@ public sealed partial class GameHotkey : IDisposable
         }
     }
 
-    private bool IsGameOrOverlayInForeground()
-    {
-        var window = GetForegroundWindow();
-        if (window == IntPtr.Zero) return false;
-        GetWindowThreadProcessId(window, out uint pid);
-        if (pid == ownProcessId) return true;
-        try
-        {
-            using var process = Process.GetProcessById((int)pid);
-            return GameProcessNames.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase);
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-    }
-
     public void Dispose()
     {
         running = false;
@@ -175,6 +163,4 @@ public sealed partial class GameHotkey : IDisposable
     [LibraryImport("user32.dll")]
     private static partial IntPtr GetForegroundWindow();
 
-    [LibraryImport("user32.dll")]
-    private static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 }

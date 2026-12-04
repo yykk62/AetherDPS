@@ -9,6 +9,9 @@ namespace AetherDPS.Engine;
 /// über alle Mobs und Kampfpausen hinweg, bis zum Stopp. Anders als Upstream,
 /// das pro Ziel zählt und bei jedem neuen Mob umspringt.
 /// Zusätzlich für Archiv und Kampfanalyse: Boss-Zeiten, Tode, Aktivität, Buff-Laufzeiten.
+/// Boss-DPS (Vergleichswert seit 19.10.2026): je Spieler Schaden auf Bosse durch die Bosskampfzeit ab seinem
+/// ersten Treffer auf den jeweiligen Boss. Trash hängt an Pull-Größe und Rolle (Läufer verpassen Boss 1),
+/// der Bosskampf ist bei allen gleich.
 /// </summary>
 public sealed class RunTracker
 {
@@ -143,8 +146,7 @@ public sealed class RunTracker
             if (!targets.TryGetValue(targetId, out var target))
                 targets[targetId] = target = new TargetRun(targetId, at);
             else if (at - target.LastHit > AttemptGap) target.Attempts++;
-            target.LastHit = at;
-            target.Damage += hit.Damage;
+            target.Add(id, at, hit.Damage);
         }
     }
 
@@ -223,10 +225,22 @@ public sealed class RunTracker
                 x.Target.DiedAt is not null,
                 x.Target.Damage,
                 x.Target.Attempts,
-                x.Mob!.HpTotal))
+                x.Mob!.HpTotal,
+                x.Mob!.MobCode,
+                x.Target.FightSeconds(DateTime.MinValue),
+                x.Target.ByPlayer.Select(kv => new RunBossPlayer(kv.Key, kv.Value.Damage, x.Target.FightSeconds(kv.Value.FirstHit)))
+                    .OrderByDescending(bp => bp.Damage).ToList()))
             .Where(b => b.IsSignificant(total))
             .OrderBy(b => b.StartOffset)
             .ToList();
+        // Boss-DPS je Spieler: nur die Bosse, die auch in der Liste stehen
+        var bossDamage = new Dictionary<int, (long Damage, double Seconds)>();
+        foreach (var bp in bosses.SelectMany(b => b.Players ?? []))
+        {
+            var sum = bossDamage.GetValueOrDefault((int)bp.PlayerId);
+            bossDamage[(int)bp.PlayerId] = (sum.Damage + bp.Damage, sum.Seconds + bp.Seconds);
+        }
+        rows = rows.Select(r => bossDamage.TryGetValue(r.PlayerId, out var b) ? r with { BossDamage = b.Damage, BossSeconds = b.Seconds } : r).ToList();
 
         return new RunSnapshot(startedAt is not null, stoppedAt is not null, startedAt ?? end, elapsed, combatTime,
             total, total / seconds, rows, bosses, dungeon, zone?.DungeonId ?? 0, zone?.MapId ?? 0, zone?.Instance ?? false);
@@ -244,14 +258,14 @@ public sealed class RunTracker
             if (parts.Count == 0) return [];
 
             var skills = parts
-                .SelectMany(p => p.Run.SkillsById.Values.Select(s => (Name: p.Prefix + s.Name, s.Damage, s.Hits, s.Crits)))
+                .SelectMany(p => p.Run.SkillsById.Select(kv => (Id: p.Prefix.Length == 0 ? kv.Key : 0, Name: p.Prefix + kv.Value.Name, kv.Value.Damage, kv.Value.Hits, kv.Value.Crits)))
                 .GroupBy(s => s.Name)
-                .Select(g => (Name: g.Key, Damage: g.Sum(s => s.Damage), Hits: g.Sum(s => s.Hits), Crits: g.Sum(s => s.Crits)))
+                .Select(g => (Id: g.Max(s => s.Id), Name: g.Key, Damage: g.Sum(s => s.Damage), Hits: g.Sum(s => s.Hits), Crits: g.Sum(s => s.Crits)))
                 .ToList();
             long total = skills.Sum(s => s.Damage);
             return skills
                 .Select(s => new RunSkill(s.Name, s.Damage, total > 0 ? s.Damage * 100.0 / total : 0, s.Hits,
-                    s.Hits > 0 ? s.Crits * 100.0 / s.Hits : 0))
+                    s.Hits > 0 ? s.Crits * 100.0 / s.Hits : 0, s.Id))
                 .OrderByDescending(s => s.Damage)
                 .ToList();
         }
@@ -264,8 +278,8 @@ public sealed class RunTracker
         {
             if (!players.TryGetValue(playerId, out var player) || segments.Count == 0) return [];
             double combat = Math.Max(1, segments.Sum(s => (s.End - s.Start).TotalSeconds));
-            return player.Buffs.Values
-                .Select(b => new RunBuff(b.Name, Math.Min(100, Overlap(b.Intervals, segments) * 100 / combat), b.Intervals.Count))
+            return player.Buffs
+                .Select(kv => new RunBuff(kv.Value.Name, Math.Min(100, Overlap(kv.Value.Intervals, segments) * 100 / combat), kv.Value.Intervals.Count, kv.Key))
                 .Where(b => b.UptimePercent > 0)
                 .OrderByDescending(b => b.UptimePercent)
                 .ToList();
@@ -363,18 +377,61 @@ public sealed class RunTracker
         public DateTime? DiedAt { get; set; }
         public long Damage { get; set; }
         public int Attempts { get; set; } = 1;
+        /// <summary>Kampfabschnitte auf dieses Ziel; Pausen bis <see cref="AttemptGap"/> zählen mit (Phasen, Unverwundbarkeit).</summary>
+        public List<(DateTime Start, DateTime End)> Segments { get; } = [(firstHit, firstHit)];
+        public Dictionary<int, (long Damage, DateTime FirstHit)> ByPlayer { get; } = [];
+
+        public void Add(int playerId, DateTime at, long damage)
+        {
+            if (at - LastHit > AttemptGap) Segments.Add((at, at));
+            else if (at > Segments[^1].End) Segments[^1] = (Segments[^1].Start, at);
+            if (at > LastHit) LastHit = at;
+            Damage += damage;
+            var mine = ByPlayer.GetValueOrDefault(playerId, (0, at));
+            ByPlayer[playerId] = (mine.Damage + damage, at < mine.FirstHit ? at : mine.FirstHit);
+        }
+
+        /// <summary>Kampfzeit auf dieses Ziel ab <paramref name="from"/> (z. B. erster Treffer eines Spielers), mindestens 1 s.</summary>
+        public double FightSeconds(DateTime from)
+        {
+            double sum = 0;
+            foreach (var (start, end) in Segments)
+            {
+                var s = start > from ? start : from;
+                if (end > s) sum += (end - s).TotalSeconds;
+            }
+            return Math.Max(1, sum);
+        }
     }
 }
 
+/// <param name="BossDamage">Schaden auf die Bosse des Laufs.</param>
+/// <param name="BossSeconds">Bosskampfzeit ab dem ersten eigenen Treffer je Boss, aufsummiert.</param>
 public sealed record RunPlayer(int PlayerId, string Name, bool IsUser, bool IsIdentified, int ClassId, string ClassName,
-    long Damage, double Dps, double Share, int Hits, int Crits, int Deaths = 0, double ActivityPercent = 0, long DamageTaken = 0);
+    long Damage, double Dps, double Share, int Hits, int Crits, int Deaths = 0, double ActivityPercent = 0, long DamageTaken = 0,
+    long BossDamage = 0, double BossSeconds = 0);
 
-public sealed record RunSkill(string Name, long Damage, double Share, int Hits, double CritRate);
-
-public sealed record RunBuff(string Name, double UptimePercent, int Applications);
-
-public sealed record RunBoss(string Name, TimeSpan StartOffset, TimeSpan Duration, bool Killed, long Damage, int Attempts = 1, long HpMax = 0)
+/// <summary>Ein Spieler an einem Boss: Schaden und Kampfzeit ab seinem ersten Treffer auf diesen Boss.</summary>
+public sealed record RunBossPlayer(long PlayerId, long Damage, double Seconds)
 {
+    public double Dps => Seconds > 0 ? Damage / Seconds : 0;
+}
+
+/// <param name="Id">Skill-Id aus dem Spiel (0 = unbekannt oder Beschwörung), sprachunabhängig.</param>
+public sealed record RunSkill(string Name, long Damage, double Share, int Hits, double CritRate, int Id = 0);
+
+/// <param name="Id">Buff-Id aus dem Spiel (0 = unbekannt).</param>
+public sealed record RunBuff(string Name, double UptimePercent, int Applications, int Id = 0);
+
+/// <param name="Npc">NPC-Code des Bosses (0 = unbekannt, ältere Läufe), sprachunabhängig.</param>
+/// <param name="FightSeconds">Kampfzeit ohne Pausen zwischen Versuchen (0 = ältere Läufe, dann gilt <see cref="Duration"/>).</param>
+/// <param name="Players">Schaden und Kampfzeit je Spieler (null = ältere Läufe).</param>
+public sealed record RunBoss(string Name, TimeSpan StartOffset, TimeSpan Duration, bool Killed, long Damage, int Attempts = 1, long HpMax = 0, int Npc = 0,
+    double FightSeconds = 0, List<RunBossPlayer>? Players = null)
+{
+    /// <summary>Gruppen-DPS an diesem Boss.</summary>
+    public double GroupDps => Damage / Math.Max(1, FightSeconds > 0 ? FightSeconds : Duration.TotalSeconds);
+
     /// <summary>
     /// Erfasster Anteil: Schaden der Gruppe im Verhältnis zum Leben des besiegten Bosses (Idee aus
     /// Helveticxa/Aether und TheLoop705). Deutlich unter 100 % = Pakete verpasst oder Fremde haben mitgehauen.

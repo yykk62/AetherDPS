@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
-import Credit from '../components/Credit.astro';
+import Icon from '../components/Icon.astro';
 import { t } from '../i18n';
 import { DAILY, WEEKLY, RECHARGES } from '../data/checklist';
 import { describe, DAILY_RESET, WEEKLY_RESET } from '../lib/schedule';
@@ -13,49 +13,77 @@ const periods = [
 const data = { periods: periods.map((p) => ({ id: p.id, tasks: p.tasks, schedule: p.schedule })) };
 ---
 <Base title={t('checklist.title')} description="Daily- und Weekly-Checkliste für AION 2 mit Main und Twinks, setzt sich zum Reset von selbst zurück.">
+  <PageHead image="/img/checkliste.webp" title={t('checklist.title')} lead={t('checklist.lead')} />
   <div class="wrap">
-    <PageHead image="/img/checkliste.webp" eyebrow="Nichts verpassen" title={t('checklist.title')} lead={t('checklist.lead')} />
-    <Credit href="https://wakayashi.gg/aion2#checklist" />
-
-    <div class="chars" id="chars"></div>
-
-    {periods.map((p) => (
-      <section class="section" data-period={p.id}>
-        <div class="period-head">
-          <h2>{p.title}</h2>
-          <span class="tag">{describe(p.schedule)}</span>
-          <span class="tag warn" title={t('common.unconfirmedHint')}>{t('common.unconfirmed')}</span>
-          <span class="reset muted small"></span>
-        </div>
-        <div class="table-wrap"><table class="tasks"></table></div>
-      </section>
-    ))}
-
-    <section class="section">
-      <h2>{t('checklist.recharge')}</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>{t('checklist.task')}</th><th>Menge</th><th>Für</th></tr></thead>
-          <tbody>
-            {RECHARGES.map((r) => (
-              <tr>
-                <td>{r.name}<span class="en">{r.en}</span></td>
-                <td>{r.amount}{r.note && <span class="en">{r.note}</span>}</td>
-                <td>{r.who === 'main' ? t('checklist.mainOnly') : t('checklist.allChars')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div class="chars" role="tablist" aria-label={t('checklist.chars')} id="chars"></div>
+    <div class="char-edit" id="char-edit" hidden>
+      <label><span class="small muted">{t('checklist.name')}</span><input id="char-name" maxlength="24" autocomplete="off" spellcheck="false" /></label>
+      <div class="seg" role="group" aria-label={t('checklist.role')} id="char-role">
+        <button type="button" data-role="main">{t('checklist.main')}</button>
+        <button type="button" data-role="twink">{t('checklist.twink')}</button>
       </div>
-    </section>
+      <button type="button" class="btn quiet" id="char-remove">{t('checklist.remove')}</button>
+      <button type="button" class="btn quiet" id="char-done">{t('checklist.editDone')}</button>
+    </div>
 
-    <p class="muted small">{t('checklist.local')} {t('checklist.appHint')}</p>
+    <div class="periods">
+      {periods.map((p) => (
+        <section class="period well" data-period={p.id}>
+          <header class="period-head">
+            <div>
+              <h2>{p.title} <span class="tag est" title={t('common.unconfirmedHint')}>{t('common.unconfirmed')}</span></h2>
+              <p class="small muted">{t('checklist.resetAt', describe(p.schedule))}</p>
+            </div>
+            <div class="period-state">
+              <span class="reset"></span>
+              <span class="count small muted"></span>
+            </div>
+            <div class="meter" aria-hidden="true"><span class="meter-fill"></span></div>
+          </header>
+          <ul class="tasks">
+            {p.tasks.map((task) => (
+              <li class="task" data-task={task.id}>
+                <Icon name={task.icon} size={36} />
+                <div class="task-name">
+                  <strong>{task.name}</strong>
+                  <span class="small muted">{task.en}{task.label && <> · {task.label}</>}</span>
+                </div>
+                <div class="task-ctl"></div>
+              </li>
+            ))}
+          </ul>
+          <p class="main-only small muted" hidden></p>
+        </section>
+      ))}
+      <section class="recharge-sec">
+        <div class="sec-head"><h2>{t('checklist.recharge')}</h2><span class="aside">{t('checklist.rechargeText')}</span></div>
+        <ul class="recharges">
+          {RECHARGES.map((r) => (
+            <li>
+              <Icon name={r.icon} size={32} />
+              <div>
+                <strong>{r.name}</strong>
+                <span class="small muted">{r.note ?? r.en}</span>
+              </div>
+              <div class="amount">
+                <span>{r.amount}</span>
+                <span class="small muted">{r.who === 'main' ? t('checklist.mainOnly') : t('checklist.allChars')}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+
+
+    <p class="muted small foot">{t('checklist.local')} {t('checklist.appHint')}</p>
   </div>
   <script type="application/json" id="checklist-data" set:html={JSON.stringify(data)} />
 </Base>
 
 <script>
-  import { last, next, countdown, type Schedule } from '../lib/schedule';
+  import { last, next, type Schedule } from '../lib/schedule';
+  import { clock, untilText } from '../lib/timeline';
   import { t } from '../i18n';
 
   interface Task { id: string; name: string; en: string; who: 'all' | 'main'; count?: number; label?: string }
@@ -64,12 +92,14 @@ const data = { periods: periods.map((p) => ({ id: p.id, tasks: p.tasks, schedule
   type Marks = Record<string, Record<string, { n: number; at: number }>>;
 
   const { periods } = JSON.parse(document.getElementById('checklist-data')!.textContent!) as { periods: Period[] };
+  // Gleiche Schlüssel wie bisher, damit gesetzte Haken erhalten bleiben.
   const KEY_CHARS = 'aetherdps.checklist.chars';
   const KEY_MARKS = 'aetherdps.checklist.marks';
+  const KEY_SELECTED = 'aetherdps.checklist.selected';
 
   // localStorage kann gesperrt sein (privates Fenster): dann läuft die Liste nur bis zum Neuladen.
   const load = <T,>(key: string, fallback: T): T => {
-    try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return fallback; }
+    try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T) ?? fallback; } catch { return fallback; }
   };
   const save = (key: string, value: unknown) => {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* nur für diese Sitzung */ }
@@ -79,17 +109,27 @@ const data = { periods: periods.map((p) => ({ id: p.id, tasks: p.tasks, schedule
   if (!Array.isArray(chars) || !chars.length) chars = [{ id: 'main', name: t('checklist.main'), role: 'main' }];
   let marks = load<Marks>(KEY_MARKS, {});
   if (!marks || typeof marks !== 'object') marks = {};
+  let selected = load<string>(KEY_SELECTED, chars[0].id);
+  const current = () => chars.find((c) => c.id === selected) ?? chars[0];
 
   const applies = (task: Task, c: Char) => task.who === 'all' || c.role === 'main';
+  const max = (task: Task) => task.count ?? 1;
   const value = (p: Period, task: Task, c: Char) => {
     const m = marks[c.id]?.[task.id];
-    return m && m.at >= last(p.schedule) ? m.n : 0;
+    return m && m.at >= last(p.schedule) ? Math.min(m.n, max(task)) : 0;
   };
-  const max = (task: Task) => task.count ?? 1;
   const setValue = (task: Task, c: Char, n: number) => {
     (marks[c.id] ??= {})[task.id] = { n: Math.max(0, Math.min(max(task), n)), at: Date.now() };
     save(KEY_MARKS, marks);
     render();
+  };
+  /** Erledigte und offene Aufgaben eines Charakters über einen oder alle Zeiträume. */
+  const progress = (c: Char, list = periods) => {
+    let done = 0, all = 0;
+    for (const p of list)
+      for (const task of p.tasks)
+        if (applies(task, c)) { all++; if (value(p, task, c) >= max(task)) done++; }
+    return { done, all };
   };
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) => {
@@ -102,59 +142,100 @@ const data = { periods: periods.map((p) => ({ id: p.id, tasks: p.tasks, schedule
     const box = document.getElementById('chars')!;
     box.replaceChildren(
       ...chars.map((c) => {
-        const name = el('input', { value: c.name, ariaLabel: 'Name', size: Math.max(6, c.name.length) });
-        name.addEventListener('change', () => { c.name = name.value.trim() || c.name; save(KEY_CHARS, chars); render(); });
-        const role = el('select', { ariaLabel: 'Rolle' },
-          el('option', { value: 'main', selected: c.role === 'main' }, t('checklist.main')),
-          el('option', { value: 'twink', selected: c.role === 'twink' }, t('checklist.twink')));
-        role.addEventListener('change', () => { c.role = role.value as Char['role']; save(KEY_CHARS, chars); render(); });
-        const remove = el('button', { className: 'icon-btn', title: t('checklist.remove'), ariaLabel: t('checklist.remove') }, '×');
-        remove.hidden = chars.length < 2;
-        remove.addEventListener('click', () => {
-          if (!confirm(t('checklist.removeConfirm', c.name))) return;
-          chars = chars.filter((x) => x !== c);
-          delete marks[c.id];
-          save(KEY_CHARS, chars); save(KEY_MARKS, marks); render();
-        });
-        return el('div', { className: 'char' }, name, role, remove);
+        const { done, all } = progress(c);
+        const on = c.id === current().id;
+        const tab = el('button', { type: 'button', className: 'char-tab', role: 'tab' },
+          el('span', { className: 'char-name' }, c.name),
+          el('span', { className: 'char-meta small' }, `${c.role === 'main' ? t('checklist.main') : t('checklist.twink')} · ${done}/${all}`),
+          el('span', { className: 'char-bar' }, el('span', { style: `width:${all ? (done / all) * 100 : 0}%` } as Partial<HTMLSpanElement>)));
+        tab.setAttribute('aria-selected', String(on));
+        tab.addEventListener('click', () => { selected = c.id; save(KEY_SELECTED, selected); render(); });
+        return tab;
       }),
       (() => {
-        const add = el('button', { className: 'btn ghost small' }, t('checklist.addChar'));
+        const edit = el('button', { type: 'button', className: 'char-add' }, t('checklist.edit'));
+        edit.addEventListener('click', () => { document.getElementById('char-edit')!.hidden = false; (document.getElementById('char-name') as HTMLInputElement).focus(); });
+        return edit;
+      })(),
+      (() => {
+        const add = el('button', { type: 'button', className: 'char-add' }, t('checklist.addChar'));
         add.addEventListener('click', () => {
-          chars.push({ id: crypto.randomUUID?.() ?? String(Date.now()), name: `${t('checklist.twink')} ${chars.length}`, role: 'twink' });
-          save(KEY_CHARS, chars); render();
+          const c: Char = { id: crypto.randomUUID?.() ?? String(Date.now()), name: `${t('checklist.twink')} ${chars.length}`, role: 'twink' };
+          chars.push(c);
+          selected = c.id;
+          save(KEY_CHARS, chars); save(KEY_SELECTED, selected); render();
+          document.getElementById('char-edit')!.hidden = false;
+          (document.getElementById('char-name') as HTMLInputElement).select();
         });
         return add;
       })(),
     );
+    const c = current();
+    const name = document.getElementById('char-name') as HTMLInputElement;
+    if (document.activeElement !== name) name.value = c.name;
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#char-role button')) b.setAttribute('aria-pressed', String(b.dataset.role === c.role));
+    document.getElementById('char-remove')!.hidden = chars.length < 2;
+  }
+
+  /** Bedienelement je Aufgabe: Punkte bis 5, sonst Leiste mit − und +, ohne Zähler ein Haken. */
+  function control(p: Period, task: Task, c: Char) {
+    const n = value(p, task, c);
+    const m = max(task);
+    const label = `${task.name}: ${n} / ${m}`;
+    if (m === 1) {
+      const b = el('button', { type: 'button', className: `check${n ? ' on' : ''}`, ariaLabel: task.name }, n ? `✓ ${t('checklist.done')}` : t('checklist.markDone'));
+      b.setAttribute('aria-pressed', String(!!n));
+      b.addEventListener('click', () => setValue(task, c, n ? 0 : 1));
+      return b;
+    }
+    if (m <= 5) {
+      const box = el('div', { className: 'pips', role: 'group', ariaLabel: label });
+      for (let i = 1; i <= m; i++) {
+        const pip = el('button', { type: 'button', className: `pip${i <= n ? ' on' : ''}`, ariaLabel: `${i}` });
+        pip.setAttribute('aria-pressed', String(i <= n));
+        pip.addEventListener('click', () => setValue(task, c, i === n ? i - 1 : i));
+        box.append(pip);
+      }
+      box.append(el('span', { className: 'n' }, `${n}/${m}`));
+      return box;
+    }
+    const minus = el('button', { type: 'button', className: 'step', ariaLabel: t('checklist.less') }, '−');
+    const plus = el('button', { type: 'button', className: 'step', ariaLabel: t('checklist.more') }, '+');
+    minus.disabled = n <= 0;
+    plus.disabled = n >= m;
+    minus.addEventListener('click', () => setValue(task, c, n - 1));
+    plus.addEventListener('click', () => setValue(task, c, n + 1));
+    const bar = el('span', { className: 'bar' }, el('span', { style: `width:${(n / m) * 100}%` } as Partial<HTMLSpanElement>));
+    return el('div', { className: 'stepper', role: 'group', ariaLabel: label }, minus, bar, plus, el('span', { className: 'n' }, `${n}/${m}`));
   }
 
   function renderPeriod(p: Period) {
+    const c = current();
     const section = document.querySelector<HTMLElement>(`[data-period="${p.id}"]`)!;
-    const table = section.querySelector('table')!;
-    const head = el('tr', {}, el('th', {}, t('checklist.task')), ...chars.map((c) => el('th', { className: 'c' }, c.name)));
-    const rows = p.tasks.map((task) => {
-      const cells = chars.map((c) => {
-        if (!applies(task, c)) return el('td', { className: 'c muted' }, '–');
-        const n = value(p, task, c);
-        const done = n >= max(task);
-        const text = task.count ? `${n}/${task.count}` : done ? '✓' : task.label ?? '';
-        const btn = el('button', { className: `mark${done ? ' done' : n ? ' part' : ''}`, title: `${task.name} · ${c.name}` }, text);
-        btn.addEventListener('click', () => setValue(task, c, n >= max(task) ? 0 : n + 1));
-        btn.addEventListener('contextmenu', (e) => { e.preventDefault(); setValue(task, c, n - 1); });
-        return el('td', { className: 'c' }, btn);
-      });
-      const label = el('td', {}, task.count && task.count > 1 ? `${task.count}× ${task.name}` : task.label ? `${task.name} (${task.label})` : task.name, el('span', { className: 'en' }, task.en));
-      return el('tr', {}, label, ...cells);
-    });
-    table.replaceChildren(el('thead', {}, head), el('tbody', {}, ...rows));
+    let hiddenCount = 0;
+    for (const task of p.tasks) {
+      const row = section.querySelector<HTMLElement>(`[data-task="${task.id}"]`)!;
+      const on = applies(task, c);
+      row.hidden = !on;
+      if (!on) { hiddenCount++; continue; }
+      row.classList.toggle('done', value(p, task, c) >= max(task));
+      row.querySelector('.task-ctl')!.replaceChildren(control(p, task, c));
+    }
+    const { done, all } = progress(c, [p]);
+    section.querySelector('.count')!.textContent = t('checklist.doneOf', done, all);
+    section.querySelector<HTMLElement>('.meter-fill')!.style.width = `${all ? (done / all) * 100 : 0}%`;
+    section.classList.toggle('complete', all > 0 && done === all);
+    const note = section.querySelector<HTMLElement>('.main-only')!;
+    note.hidden = !hiddenCount;
+    note.textContent = t('checklist.mainOnlyHidden', hiddenCount);
   }
 
   function tickResets() {
+    const now = Date.now();
     for (const p of periods) {
-      const n = next(p.schedule);
+      const n = next(p.schedule, now);
       const out = document.querySelector(`[data-period="${p.id}"] .reset`);
-      if (n && out) out.textContent = t('checklist.resetIn', countdown(n.at - Date.now(), t('common.days')));
+      if (n && out) out.textContent = t('checklist.resetIn', n.at - now < 86_400_000 ? clock(n.at - now) : untilText(n.at - now).replace(/^in /, ''));
     }
   }
 
@@ -164,27 +245,109 @@ const data = { periods: periods.map((p) => ({ id: p.id, tasks: p.tasks, schedule
     tickResets();
   }
 
+  const nameInput = document.getElementById('char-name') as HTMLInputElement;
+  nameInput.addEventListener('input', () => {
+    const v = nameInput.value.trim();
+    if (!v) return;
+    current().name = v;
+    save(KEY_CHARS, chars);
+    renderChars();
+  });
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#char-role button'))
+    b.addEventListener('click', () => { current().role = b.dataset.role as Char['role']; save(KEY_CHARS, chars); render(); });
+  document.getElementById('char-done')!.addEventListener('click', () => { document.getElementById('char-edit')!.hidden = true; });
+  document.getElementById('char-remove')!.addEventListener('click', () => {
+    const c = current();
+    if (!confirm(t('checklist.removeConfirm', c.name))) return;
+    chars = chars.filter((x) => x !== c);
+    delete marks[c.id];
+    selected = chars[0].id;
+    save(KEY_CHARS, chars); save(KEY_MARKS, marks); save(KEY_SELECTED, selected); render();
+  });
+
   render();
-  // Jede Sekunde den Countdown, jede Minute die Haken (falls gerade ein Reset war).
+  // Jede Sekunde der Countdown, jede Minute die Haken (falls gerade ein Reset war).
   let ticks = 0;
   setInterval(() => (++ticks % 60 ? tickResets() : render()), 1000);
 </script>
 
 <style>
-  .chars { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 8px; }
-  .chars :global(.char) { display: flex; gap: 6px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
-  .chars :global(.char input) { width: auto; }
-  .chars :global(.icon-btn) { background: none; border: 0; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 0 6px; }
-  .chars :global(.icon-btn:hover) { color: var(--live); }
-  .period-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 2rem; }
-  .period-head h2 { margin: 0 6px 10px 0; }
-  .period-head .reset { margin-left: auto; font-family: var(--mono); }
-  .tasks :global(th.c), .tasks :global(td.c) { text-align: center; width: 1%; white-space: nowrap; }
-  .tasks :global(.mark) {
-    min-width: 64px; padding: 6px 10px; border-radius: 8px; cursor: pointer; font: 600 0.9rem var(--mono);
-    background: var(--bg-2); color: var(--soft); border: 1px solid var(--line); user-select: none;
+  /* Charaktere als Reiter, jeweils mit eigenem Fortschritt */
+  .chars { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; margin: 28px 0 16px; }
+  .chars :global(.char-tab) {
+    display: grid; gap: 2px; text-align: left; min-width: 150px; padding: 10px 14px 12px; cursor: pointer;
+    background: var(--stone-800); border: 1px solid var(--line); border-radius: 8px; color: var(--text);
   }
-  .tasks :global(.mark:hover) { border-color: var(--gold); }
-  .tasks :global(.mark.part) { color: var(--gold-2); border-color: rgba(224, 168, 74, 0.5); }
-  .tasks :global(.mark.done) { background: rgba(92, 194, 106, 0.15); color: var(--ok); border-color: rgba(92, 194, 106, 0.5); }
+  .chars :global(.char-tab:hover) { border-color: var(--stone-500); }
+  .chars :global(.char-tab[aria-selected='true']) { background: var(--stone-700); border-color: var(--parch-300); }
+  .chars :global(.char-name) { font-weight: 600; color: var(--parch-50); }
+  .chars :global(.char-meta) { color: var(--muted); }
+  .chars :global(.char-bar) { display: block; height: 3px; background: var(--well); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+  .chars :global(.char-bar > span) { display: block; height: 100%; background: var(--stone-400); }
+  .chars :global(.char-tab[aria-selected='true'] .char-bar > span) { background: var(--self); }
+  .chars :global(.char-add) { border: 1px dashed var(--stone-500); background: transparent; border-radius: 8px; padding: 10px 18px; cursor: pointer; color: var(--text-2); }
+  .chars :global(.char-add:hover) { color: var(--parch-50); border-color: var(--parch-300); }
+
+  .char-edit { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 28px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .char-edit label { display: grid; gap: 4px; }
+  .char-edit input { width: 220px; }
+
+  .periods { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-areas: 'daily weekly' 'recharge weekly'; gap: 20px 24px; align-items: start; }
+  .periods [data-period='daily'] { grid-area: daily; }
+  .periods [data-period='weekly'] { grid-area: weekly; }
+  .recharge-sec { grid-area: recharge; margin-top: 16px; }
+  @media (max-width: 960px) { .periods { grid-template-columns: 1fr; grid-template-areas: 'daily' 'weekly' 'recharge'; } }
+  .period { padding: 20px 22px 14px; }
+  .period-head { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: start; margin-bottom: 8px; }
+  .period-head h2 { margin: 0 0 2px; display: flex; align-items: center; gap: 10px; }
+  .period-head h2 .tag { font-family: var(--font); font-weight: 400; }
+  .reset, .period-state .count, .period-head p { white-space: nowrap; }
+  @media (max-width: 440px) { .period-head { grid-template-columns: 1fr; } .period-state { justify-items: start; text-align: left; } }
+  .period-head p { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .period-state { display: grid; justify-items: end; text-align: right; }
+  .reset { font: 600 1.1rem/1.3 var(--font-display); font-stretch: 87.5%; color: var(--parch-50); }
+  .meter { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--stone-850); overflow: hidden; margin-top: 12px; }
+  .meter-fill { display: block; height: 100%; width: 0; background: var(--self); transition: width 0.2s; }
+  .period.complete .period-head h2::after { content: ' ✓'; color: var(--self); }
+
+  .tasks { list-style: none; margin: 0; padding: 0; }
+  .task { display: grid; grid-template-columns: 36px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line-well); }
+  .task-name { display: grid; line-height: 1.3; min-width: 0; }
+  .task-name strong { font-weight: 600; }
+  .task.done .task-name, .task.done > :global(img) { opacity: 0.5; }
+  .task.done > :global(img) { filter: grayscale(0.7); }
+  @media (max-width: 520px) {
+    .task { grid-template-columns: 32px 1fr; }
+    .task-ctl { grid-column: 2; }
+  }
+
+  /* Bedienelemente (im Browser erzeugt) */
+  .tasks :global(.pips) { display: flex; gap: 5px; align-items: center; }
+  .tasks :global(.pip) {
+    width: 28px; height: 28px; border-radius: 50%; cursor: pointer; padding: 0;
+    background: var(--stone-850); border: 1px solid var(--stone-600);
+  }
+  .tasks :global(.pip:hover) { border-color: var(--parch-300); }
+  .tasks :global(.pip.on) { background: var(--self); border-color: var(--self); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25); }
+  .tasks :global(.n) { min-width: 44px; text-align: right; color: var(--text-2); font-size: 0.92rem; }
+  .tasks :global(.stepper) { display: flex; gap: 8px; align-items: center; }
+  .tasks :global(.step) {
+    width: 34px; height: 34px; border-radius: var(--r-ctl); cursor: pointer; font-size: 1.2rem; line-height: 1;
+    background: var(--raised); border: 1px solid rgba(255, 255, 255, 0.06); color: var(--parch-50);
+  }
+  .tasks :global(.step:disabled) { opacity: 0.35; cursor: default; }
+  .tasks :global(.bar) { width: 120px; height: 8px; border-radius: 4px; background: var(--stone-850); overflow: hidden; }
+  .tasks :global(.bar > span) { display: block; height: 100%; background: var(--self); }
+  .tasks :global(.check) {
+    min-width: 116px; height: 34px; border-radius: var(--r-ctl); cursor: pointer; padding: 0 12px; font-weight: 600;
+    background: var(--raised); border: 1px solid rgba(255, 255, 255, 0.06); color: var(--parch-50);
+  }
+  .tasks :global(.check.on) { background: transparent; border-color: var(--line); color: var(--text-2); font-weight: 400; }
+  .main-only { margin: 10px 0 4px; }
+  .foot { margin-top: 40px; }
+
+  .recharges { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .recharges li { display: grid; grid-template-columns: 32px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .recharges li > div { display: grid; line-height: 1.3; }
+  .amount { text-align: right; }
 </style>

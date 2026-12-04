@@ -25,6 +25,25 @@
     </Border>
     <TextBlock Classes="small muted" Text="{Binding ServerText}" IsVisible="{Binding ServerText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
+    <!-- Letzte Lag-Spitzen mit Ursache (Router und Internet laufen in der Vorschau im Hintergrund mit) -->
+    <StackPanel Spacing="6" IsVisible="{Binding HasLagEvents}">
+      <Border Classes="framerule" />
+      <TextBlock Classes="section" Text="{l:T conn.lag_title}" />
+      <ItemsControl ItemsSource="{Binding LagRows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:LagRow">
+            <Grid ColumnDefinitions="80,80,*" Margin="0,3">
+              <TextBlock Classes="secondary" Text="{Binding Time}" />
+              <TextBlock Grid.Column="1" Text="{Binding Peak}" FontWeight="Medium" />
+              <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Cause}" TextWrapping="Wrap" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Text="{Binding LagSummary}" TextWrapping="Wrap" IsVisible="{Binding LagSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="small muted" Text="{l:T conn.lag_auto}" TextWrapping="Wrap" IsVisible="{Binding LagChecksRunning}" />
+    </StackPanel>
+
     <Border Classes="framerule" />
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Classes="section" Text="{l:T conn.check_title}" VerticalAlignment="Center" />

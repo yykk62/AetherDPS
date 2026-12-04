@@ -48,12 +48,13 @@ public static class MeterServices
 
         services.AddSingleton<EntityTracker>();
         services.AddKeyedSingleton<ITimedEventTracker, BuffTimedEventTracker>("Buffs");
-        services.AddKeyedSingleton<ITimedEventTracker, SkillCdTimedEventTracker>("SkillCd");
+        services.AddKeyedSingleton<ITimedEventTracker, SkillCdTimedEventTracker>("SkillCdUpdate");
         services.AddSingleton<CombatSessionManager>();
         services.AddPacketProcessingRouting();
         services.AddSingleton<IPacketService, PacketPipelineService>();
         services.AddSingleton<RingRecorder>();
         services.AddSingleton<ResearchRecorder>();
+        services.AddSingleton<PacketAbc>();
         services.AddSingleton<RunTracker>();
         services.AddSingleton<PartyRoster>();
         services.AddSingleton<ConnectionMonitor>();
@@ -74,7 +75,13 @@ public static class MeterServices
             sp.GetRequiredService<AionDpsMeter.Services.PacketProcessing.Routing.PacketDispatchService>(),
             sp.GetRequiredService<SelfIdentity>(), sp.GetRequiredService<ZoneTracker>(),
             sp.GetRequiredService<MeterSettings>(), sp.GetRequiredService<MeterOptions>()));
+        services.AddSingleton<KillFeed>();
+        services.AddSingleton<Currencies>();
+        services.AddSingleton<Commissions>();
+        services.AddSingleton<PvpLog>();
         services.AddSingleton<DeathRecap>();
+        services.AddSingleton<Radar.BotRadar>();
+        services.AddSingleton<Replay.ReplayRecorder>();
         services.AddSingleton<BuffWatcher>();
         services.AddSingleton<StaggerTracker>();
         services.AddSingleton<LiveTimers>();

@@ -178,12 +178,16 @@ public sealed class OverlayPlacement
     }
 
     /// <summary>Fenster an eine Stelle setzen und dabei einrasten lassen (auch für Tests).</summary>
-    public void MoveTo(Window window, PixelPoint wanted)
+    public void MoveTo(Window window, PixelPoint wanted) =>
+        Snap(window, wanted, attached.Keys.Where(w => w != window && w.IsVisible));
+
+    /// <summary>Fenster an eine Stelle setzen, eingerastet am Bildschirmrand und an <paramref name="neighbours"/> (auch für <see cref="OverlayDrag"/>).</summary>
+    public static void Snap(Window window, PixelPoint wanted, IEnumerable<Window> neighbours)
     {
         double scaling = window.RenderScaling;
         var size = PixelSize.FromSize(window.ClientSize, scaling);
         var moving = new ScreenRect(wanted.X, wanted.Y, size.Width, size.Height);
-        var others = attached.Keys.Where(w => w != window && w.IsVisible).Select(RectOf);
+        var others = neighbours.Select(RectOf);
         var screen = window.Screens.ScreenFromPoint(wanted + new PixelPoint(size.Width / 2, size.Height / 2)) ?? window.Screens.Primary;
         var areas = screen is null ? [] : new[] { ToRect(screen.Bounds), ToRect(screen.WorkingArea) };
         var (x, y) = OverlaySnap.Snap(moving, others, areas, (int)(SnapDistance * scaling), (int)(TimerPill.Gap * scaling));

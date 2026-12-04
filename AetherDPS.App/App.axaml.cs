@@ -49,7 +49,10 @@ public partial class App : Application
                 if (hub is not null) hub.AllowClose = true;
                 Persist();
                 presence?.Dispose();   // Anzeige in Discord sofort entfernen
+                Services.GetService<AetherDPS.Engine.Capture.ResearchRecorder>()?.Stop();   // Testaufnahme sauber abschließen
             };
+            // Beenden über das Tray-Symbol ruft Shutdown() auf, ohne ShutdownRequested: dort ebenfalls abschließen
+            desktop.Exit += (_, _) => Services.GetService<AetherDPS.Engine.Capture.ResearchRecorder>()?.Stop();
 
             Instance?.ListenForShow(() => Dispatcher.UIThread.Post(() =>
             {
@@ -75,6 +78,8 @@ public partial class App : Application
         {
             meterStarted = true;
             _ = Services.GetRequiredService<ICombatHistoryStore>();
+            // Vorschau: offene Termine weiter zeigen und Einblendung beim Start (vor dem Reiter Timer setzen)
+            Services.GetRequiredService<TimerService>().OpenPhases = true;
             viewModel = Services.GetRequiredService<MainViewModel>();
             viewModel.SetupRequested += (_, _) => ShowSetup();
             viewModel.SettingsRequested += (_, _) => ShowHub(HubTabSettings);
@@ -85,6 +90,11 @@ public partial class App : Application
             var restored = Services.GetRequiredService<SelfIdentity>().Restore(GameLauncher.StartedAt());
             Serilog.Log.Information("Charakter wiederhergestellt: {Restored}", restored);
             var startSettings = Services.GetRequiredService<MeterSettings>();
+            AetherDPS.App.Views.OverlayDrag.IsFixed = () => startSettings.OverlaysFixed;
+            // Vorschau: vorbereitete Test-Einstellungen einmal übernehmen (vorschau-einstellungen.json)
+            if (Services.GetRequiredService<AetherDPS.Engine.Updates.UpdateService>().PreviewFeed is not null)   // nur Entwickler-Builds
+                Serilog.Log.Information("Vorschau-Einstellungen: {Applied}",
+                    startSettings.ApplyOverrides(Services.GetRequiredService<MeterOptions>().DataDir));
             if (startSettings.LaunchGameWithMeter && !GameLauncher.IsRunning
                 && Services.GetRequiredService<MeterOptions>().ReplayFile is null)
                 GameLauncher.Launch();
@@ -94,15 +104,18 @@ public partial class App : Application
             {
                 Serilog.Log.Information("Modus: {Modus}", mode.AutoMode ? "automatisch" : mode.IsActive ? "aktiv" : "Bereitschaft");
                 overlayHiddenByUser = false;
+                overlayShownByUser = false;
                 UpdateOverlay();
             });
             hotkey = new GameHotkey(Services.GetRequiredService<MeterSettings>());
             hotkey.Pressed += (_, _) => Dispatcher.UIThread.Post(() =>
             {
-                // Auto-Modus: Hotkey blendet nur ein/aus, erfasst wird sowieso
+                // Auto-Modus: Hotkey blendet nur ein/aus, erfasst wird sowieso – auch in der Stadt bei „Overlays nach Lage“
                 if (mode.AutoMode)
                 {
-                    overlayHiddenByUser = !overlayHiddenByUser;
+                    bool visible = window.IsVisible;
+                    overlayHiddenByUser = visible;
+                    overlayShownByUser = !visible;
                     UpdateOverlay();
                 }
                 else mode.Toggle();
@@ -112,6 +125,7 @@ public partial class App : Application
                 if (mode.AutoMode || (Situation() is not null && !mode.IsActive))
                 {
                     overlayHiddenByUser = true;
+                    overlayShownByUser = false;
                     UpdateOverlay();
                 }
                 else if (mode.IsActive) mode.Standby();   // blendet über mode.Changed aus
@@ -119,6 +133,13 @@ public partial class App : Application
             };
             new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => mode.Tick(DateTime.Now)).Start();
             hotkey.ScreenshotPressed += (_, foreground) => TakeScreenshot(foreground);
+            // F8 in der Testaufnahme: hakt die Paket-ABC-Aufgabe ab, sonst eine freie Marke
+            hotkey.MarkPressed += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                if (Services.GetRequiredService<AetherDPS.Engine.Capture.PacketAbc>().Active) { CompleteAbc(true); return; }
+                var recorder = Services.GetRequiredService<AetherDPS.Engine.Capture.ResearchRecorder>();
+                if (recorder.AddMark() is var n and > 0) ShowToast(Loc.T("testcapture.mark_title", n), Loc.T("testcapture.mark_text"));
+            });
 
             // Platzierungsmodus: alle Overlays zugleich mit Beispieldaten, Esc/Enter legt fest
             placement = new OverlayPlacement(PlaceableOverlays);
@@ -135,16 +156,18 @@ public partial class App : Application
                 petRadar = CreatePetRadar();
             var checklist = Services.GetRequiredService<ChecklistService>();
             timerService.Reminder += (title, text) => Dispatcher.UIThread.Post(() => ShowToast(title, text));
+            timerService.Started += (title, text) => Dispatcher.UIThread.Post(() => (startBanner ??= new StartBannerWindow()).ShowStart(title, text));
             checklist.Reminder += (title, text) => Dispatcher.UIThread.Post(() => ShowToast(title, text));
             var meterSettings = Services.GetRequiredService<MeterSettings>();
             new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
             {
                 timerService.Tick();
                 checklist.Tick();
-                if (timersVm?.OverlayMode == "soon")
+                // Restzeiten der Pills jede Sekunde weiterzählen, in jedem Modus („Immer anzeigen“ stand sonst still, 19.10.)
+                if (timersVm?.OverlayMode is "soon" or "always")
                 {
                     Services.GetRequiredService<TimerOverlayViewModel>().Tick();
-                    UpdateTimerOverlay();
+                    if (timersVm.OverlayMode == "soon") UpdateTimerOverlay();
                 }
                 CheckSituation();
                 Services.GetRequiredService<BuffWatcher>().Tick(DateTime.Now);
@@ -152,6 +175,7 @@ public partial class App : Application
             new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) =>
             {
                 Services.GetRequiredService<StaggerTracker>().Tick();
+                CheckGameFocus(meterSettings);
                 UpdateStaggerWarning(meterSettings);
             }).Start();
 
@@ -166,6 +190,10 @@ public partial class App : Application
             timersVm.OverlayVisibilityChanged += (_, _) => UpdateTimerOverlay();
 
             StartCombatHints(meterSettings);
+            // hören ab dem ersten Paket mit (der Startstand der Währungen kommt nur beim Laden der Karte)
+            Services.GetRequiredService<PvpLog>();
+            Services.GetRequiredService<Currencies>();
+            Services.GetRequiredService<Commissions>();
             StartUpdates(meterSettings);
             var hubVm = Services.GetRequiredService<HubViewModel>();
             hubVm.ReportRequested += (_, _) => ShowReport();
@@ -174,6 +202,12 @@ public partial class App : Application
             if (!replay)
             {
                 Services.GetRequiredService<CommunityController>().Start(hubVm, ShowToast, askConsent: AppUpdate.CanSelfUpdate);
+                // Community-Daten (Server) sind mit dem Projektende abgeschaltet und werden nicht mehr gestartet
+                {
+                    StartTestCapture(hubVm);
+                    // Router und Internet mitmessen, damit Lag-Spitzen eine Ursache bekommen (Vorschau, Wunsch 18.10.2026)
+                    Services.GetRequiredService<ConnectionMonitor>().StartBackgroundChecks();
+                }
                 StartPartyJoinPopup(hubVm);
                 Services.GetRequiredService<AetherDPS.Engine.Community.ProfileWatcher>().Start();   // eigenes Profil alle 4 Std. (abschaltbar)
             }
@@ -235,13 +269,17 @@ public partial class App : Application
     /// <summary>Im Auto-Modus per Hotkey oder ✕ ausgeblendet.</summary>
     private bool overlayHiddenByUser;
 
+    /// <summary>Im Auto-Modus per Hotkey eingeblendet, auch wo „Overlays nach Lage“ es sonst verstecken würde (Stadt).</summary>
+    private bool overlayShownByUser;
+
     private void UpdateOverlay()
     {
         if (window is null || mode is null || placement?.IsActive == true) return;
         bool show = mode.AutoMode ? !overlayHiddenByUser : mode.IsActive;
         // Nach Lage: im Dungeon und im Bosskampf von selbst; ein laufender Meter bleibt auch in der Stadt sichtbar
         if (Situation() is { } situation)
-            show = !overlayHiddenByUser && (mode.IsActive || OverlayRules.ShowCombat(situation));
+            show = !overlayHiddenByUser && (overlayShownByUser || mode.IsActive || OverlayRules.ShowCombat(situation));
+        if (overlaysAway) show = false;
         if (show && !window.IsVisible) window.Show();
         else if (!show && window.IsVisible) window.Hide();
     }
@@ -289,6 +327,7 @@ public partial class App : Application
             _ => false,
         };
         if (Situation() is { } situation && !OverlayRules.ShowTimers(situation)) show = false;
+        if (overlaysAway) show = false;
         if (show) timerOverlay.ShowAll();
         else timerOverlay.HideAll();
     }
@@ -329,6 +368,26 @@ public partial class App : Application
         return OverlayRules.Of(Services.GetRequiredService<ZoneTracker>().InInstance, viewModel?.IsBoss == true);
     }
 
+    /// <summary>AION nicht im Vordergrund (Einstellung „Overlays nur im Spiel“): alle Overlays weg.</summary>
+    private bool overlaysAway;
+    private DateTime gameFocusSeen = DateTime.Now;
+
+    /// <summary>
+    /// Alle 200 ms: Ist AION (oder AetherDPS) im Vordergrund? Weg erst nach 1 s woanders (kurze Fokuswechsel,
+    /// z. B. beim Einblenden eines Overlays), zurück sofort. Wiedergaben und der Platzierungsmodus zeigen immer.
+    /// </summary>
+    private void CheckGameFocus(MeterSettings settings)
+    {
+        bool focused = !settings.OverlaysOnlyInGame || placement?.IsActive == true
+            || Services.GetRequiredService<MeterOptions>().ReplayFile is not null || GameFocus.GameOrOwnInForeground();
+        if (focused) gameFocusSeen = DateTime.Now;
+        bool away = !focused && DateTime.Now - gameFocusSeen > TimeSpan.FromSeconds(1);
+        if (away == overlaysAway) return;
+        overlaysAway = away;
+        ApplyOverlayRules();
+        petRadar?.SetAway(away);
+    }
+
     private OverlaySituation? lastSituation;
     private bool situationChecked;
 
@@ -353,6 +412,7 @@ public partial class App : Application
 
     private ScreenshotWindow? screenshotWindow;
     private ToastWindow? toast;
+    private StartBannerWindow? startBanner;
 
     private void ShowToast(string title, string text)
     {
@@ -430,7 +490,7 @@ public partial class App : Application
         var vm = Services.GetRequiredService<StaggerWarningViewModel>();
         vm.Refresh();
         bool wanted = settings.StaggerWarning || Situation() is { } situation && OverlayRules.ShowStagger(situation);
-        bool show = wanted && vm.IsActive;
+        bool show = wanted && vm.IsActive && !overlaysAway;
         if (show)
         {
             var warning = StaggerWindow();
@@ -455,13 +515,22 @@ public partial class App : Application
         {
             if (!settings.CombatHints) return;
             string text;
-            if (report.TotalDamage == 0)
+            // Täter aus dem Todes-Paket zuerst (sicher), dann der Schaden davor (Schätzung aus den Treffern)
+            string killedBy = report.KilledBy is not { } by ? ""
+                : (report.KilledBySkill is { } skill
+                    ? Loc.T("death.killed_by_skill", report.KilledByPlayer ? Loc.T("death.player", by) : by, skill)
+                    : Loc.T("death.killed_by", report.KilledByPlayer ? Loc.T("death.player", by) : by)) + "\n";
+            if (report.TotalDamage == 0 && killedBy.Length > 0)
+                text = killedBy.TrimEnd();
+            else if (report.TotalDamage == 0)
                 text = lastStagger is { Success: false } s && DateTime.Now - s.End < TimeSpan.FromSeconds(20)
                     ? Loc.T("hint.death_mechanic_stagger", s.Remaining, s.Max)
                     : Loc.T("hint.death_mechanic");
             else
-                text = Loc.T("hint.death_damage", Format.Compact(report.TotalDamage), (int)report.Window.TotalSeconds) + "\n"
-                    + string.Join("\n", report.Hits.Take(3).Select(h => $"{h.Source} · {h.Skill}: {Format.Compact(h.Damage)} ({h.Count}×)"));
+                text = killedBy + Loc.T("hint.death_damage", Format.Compact(report.TotalDamage), (int)report.Window.TotalSeconds) + "\n"
+                    + string.Join("\n", report.Hits.Take(3).Select(h => $"{(h.IsPlayer ? Loc.T("death.player", h.Source) : h.Source)} · {h.Skill}: {Format.Compact(h.Damage)} ({h.Count}×)"));
+            if (Services.GetRequiredService<ConnectionMonitor>().LagBefore(report.At, TimeSpan.FromSeconds(6)) is { } lag)
+                text += "\n" + Loc.T("hint.death_lag", lag.PeakMs, Loc.T($"conn.cause.{lag.Cause}"));
             ShowToast(Loc.T("hint.death_title"), text);
         });
         Services.GetRequiredService<BuffWatcher>().Expired += name => Dispatcher.UIThread.Post(() =>
@@ -551,6 +620,74 @@ public partial class App : Application
     /// Knopf „Jetzt neu starten“ (Update oder neue Sprache): speichern, ggf. Update einspielen, neu starten.
     /// <paramref name="onlyIfInstalled"/>: automatischer Neustart beim Start – klappt die Installation nicht, weiterlaufen.
     /// </summary>
+    /// <summary>
+    /// Testaufnahme: Vorschau-Builds schneiden immer alles mit, solange die App läuft (Wunsch 18.10.2026: über die Zeit
+    /// herausfinden, was die unbekannten Pakete bedeuten, Auswertung mit <c>aetherdps-cli atlas</c>). Ältere Mitschnitte
+    /// packt und kürzt <see cref="AetherDPS.Engine.Capture.CaptureHousekeeping"/>.
+    /// </summary>
+    private void StartTestCapture(HubViewModel hub)
+    {
+        var options = Services.GetRequiredService<MeterOptions>();
+        var recorder = Services.GetRequiredService<AetherDPS.Engine.Capture.ResearchRecorder>();
+        var version = typeof(App).Assembly.GetName().Version ?? new Version(0, 0, 0);
+        var file = recorder.Start(Path.Combine(options.DataDir, "Mitschnitte"), version.ToString(3));
+        Serilog.Log.Information("Testaufnahme: {File}", file);
+        GameHotkey.MarkActive = true;   // F8 setzt Marken
+        var folder = Path.GetDirectoryName(file)!;
+        _ = Task.Run(() => AetherDPS.Engine.Capture.CaptureHousekeeping.Tidy(folder, file));
+        var abc = Services.GetRequiredService<AetherDPS.Engine.Capture.PacketAbc>();
+        abc.Changed += (_, _) => Dispatcher.UIThread.Post(() => ShowCaptureNotices(hub, file));
+        ShowCaptureNotices(hub, file);
+    }
+
+    /// <summary>Karte „Aufnahme läuft“ (mit Paket-ABC starten/pausieren) und, solange es läuft, die aktuelle Aufgabe.</summary>
+    private void ShowCaptureNotices(HubViewModel hub, string file)
+    {
+        var abc = Services.GetRequiredService<AetherDPS.Engine.Capture.PacketAbc>();
+        bool open = abc.Current is not null;
+        hub.ShowNotice(new HubNotice
+        {
+            Id = "testcapture",
+            Icon = "eye",
+            Title = Loc.T("testcapture.title"),
+            Text = Loc.T("testcapture.text", Path.GetFileName(file)) + (open ? "\n\n" + Loc.T("abc.intro") : ""),
+            IsExpanded = open && !abc.Active,   // Knopf „Paket-ABC starten“ sichtbar
+            PrimaryText = open ? Loc.T(abc.Active ? "abc.pause" : "abc.start") : null,
+            Primary = open ? new CommunityToolkit.Mvvm.Input.RelayCommand(() =>
+            {
+                if (abc.Active) abc.Pause();
+                else if (abc.Start() && abc.Current is { } first) ShowToast(AbcTitle(abc), Loc.T("abc.task." + first) + "\n" + Loc.T("abc.hint"));
+            }) : null,
+        });
+        if (abc.Active && abc.Current is { } task)
+            hub.ShowNotice(new HubNotice
+            {
+                Id = "abc",
+                Icon = "scroll",
+                Title = AbcTitle(abc),
+                Text = Loc.T("abc.task." + task) + "\n" + Loc.T("abc.hint"),
+                PrimaryText = Loc.T("abc.done"),
+                Primary = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CompleteAbc(true)),
+                SecondaryText = Loc.T("abc.skip"),
+                Secondary = new CommunityToolkit.Mvvm.Input.RelayCommand(() => CompleteAbc(false)),
+            });
+        else hub.RemoveNotice("abc");
+    }
+
+    private static string AbcTitle(AetherDPS.Engine.Capture.PacketAbc abc) =>
+        Loc.T("abc.title", abc.DoneInRound + 1, AetherDPS.Engine.Capture.PacketAbc.Tasks.Count, abc.Round);
+
+    /// <summary>Paket-ABC: aktuelle Aufgabe abhaken (F8 oder Knopf) und die nächste als Einblendung zeigen.</summary>
+    private void CompleteAbc(bool ok)
+    {
+        var abc = Services.GetRequiredService<AetherDPS.Engine.Capture.PacketAbc>();
+        if (abc.Complete(ok) is not { } task) return;
+        var name = Loc.T("abc.task." + task);
+        if (abc.Current is { } next)
+            ShowToast(Loc.T(ok ? "abc.toast_done" : "abc.toast_skipped", name), Loc.T("abc.next", Loc.T("abc.task." + next)));
+        else ShowToast(Loc.T("abc.finished_title"), Loc.T("abc.finished"));
+    }
+
     private void RestartForUpdate() => RestartForUpdate(onlyIfInstalled: false);
 
     private void RestartForUpdate(bool onlyIfInstalled)
@@ -576,6 +713,9 @@ public partial class App : Application
         timerOverlay?.SaveBounds();
         viewModel?.Stop();
         if (!meterStarted) return;
+        // laufendes Boss-Replay (Meter im Dungeon beendet) speichern
+        try { Services.GetRequiredService<AetherDPS.Engine.Replay.ReplayRecorder>().Finish(save: true); }
+        catch (Exception) { }
         try
         {
             Services.GetRequiredService<CombatSessionManager>().CompleteAndPersistActiveSessions();

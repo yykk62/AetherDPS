@@ -30,6 +30,10 @@ public static partial class ScreenCapture
         return new Shot(new Avalonia.Media.Imaging.Bitmap(stream), rect);
     }
 
+    /// <summary>Bildschirm-Rechteck (physische Pixel) des Monitors mit AION 2, null ohne Spiel.</summary>
+    public static PixelRect? GameMonitor() =>
+        FindGameWindow() is IntPtr window && TryGetMonitorRect(window, out var rect) ? rect : null;
+
     private static IntPtr? FindGameWindow()
     {
         foreach (var process in Process.GetProcessesByName("AION2"))

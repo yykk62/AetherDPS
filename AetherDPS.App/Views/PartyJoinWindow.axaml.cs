@@ -5,7 +5,7 @@ using Avalonia.Threading;
 
 namespace AetherDPS.App.Views;
 
-/// <summary>Neue Gruppenmitglieder am rechten Bildschirmrand (ohne Fokus zu stehlen), verschwindet nach 25 s.</summary>
+/// <summary>Deine Gruppe am rechten Bildschirmrand (ohne Fokus zu stehlen); erscheint bei Beitritten, verschwindet nach 25 s ohne Maus.</summary>
 public partial class PartyJoinWindow : Window
 {
     private readonly DispatcherTimer hideTimer = new() { Interval = TimeSpan.FromSeconds(25) };

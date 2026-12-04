@@ -21,6 +21,14 @@ public enum Verdict { AllesOk, Heimnetz, Anbieter, Spielserver, KeineDaten }
 
 public sealed record Diagnosis(Verdict Verdict, bool IsWifi, ProbeResult Router, ProbeResult Internet, ProbeResult GameServer);
 
+/// <summary>Messung im Hintergrund: Antwortzeit von Router und Internet, null = keine Antwort, -1 = nicht gemessen.</summary>
+public readonly record struct ProbeSample(DateTime At, int? RouterMs, int? InternetMs);
+
+public enum LagCause { Unbekannt, Heimnetz, Anbieter, Spielserver }
+
+/// <summary>Eine Lag-Spitze (aufeinanderfolgende hohe Ping-Werte) mit der Ursache aus den Hintergrund-Messungen.</summary>
+public sealed record LagEvent(DateTime Start, DateTime End, int PeakMs, LagCause Cause);
+
 /// <summary>
 /// Verbindungs-Monitor: sammelt den Spiel-Ping (aus den Serverzeit-Paketen, läuft passiv
 /// mit) und prüft auf Knopfdruck per ICMP, ob ein Problem im Heimnetz, beim Anbieter
@@ -34,6 +42,8 @@ public sealed class ConnectionMonitor
     private readonly IPacketCaptureDevice capture;
     private readonly Lock gate = new();
     private readonly List<PingSample> samples = [];
+    private readonly List<ProbeSample> probes = [];
+    private CancellationTokenSource? background;
 
     public ConnectionMonitor(CombatSessionManager sessions, IPacketCaptureDevice capture)
     {
@@ -55,6 +65,146 @@ public sealed class ConnectionMonitor
 
     public IReadOnlyList<PingSample> Samples() { lock (gate) return samples.ToList(); }
 
+    public void AddProbe(ProbeSample sample)
+    {
+        lock (gate)
+        {
+            probes.Add(sample);
+            var cutoff = sample.At - History;
+            int old = probes.FindIndex(p => p.At >= cutoff);
+            if (old > 0) probes.RemoveRange(0, old);
+        }
+    }
+
+    /// <summary>Antwortzeit eines ICMP-Pings in ms, null = keine Antwort. Für Tests austauschbar.</summary>
+    public Func<IPAddress, Task<int?>> Probe { get; set; } = PingOnceAsync;
+
+    public bool BackgroundChecks => background is not null;
+
+    /// <summary>
+    /// Alle 2 s Router und Internet (1.1.1.1) anpingen, solange das Spiel verbunden ist (Ping kam in den letzten 15 s).
+    /// Damit bekommt jede Lag-Spitze im Nachhinein eine Ursache, ohne dass man im richtigen Moment prüfen muss.
+    /// </summary>
+    public void StartBackgroundChecks()
+    {
+        if (background is not null) return;
+        var cts = background = new CancellationTokenSource();
+        _ = Task.Run(async () =>
+        {
+            IPAddress? gateway = null;
+            var gatewayAt = DateTime.MinValue;
+            var internet = IPAddress.Parse(InternetReference);
+            while (!cts.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Delay(2000, cts.Token);
+                    PingSample? last;
+                    lock (gate) last = samples.Count > 0 ? samples[^1] : null;
+                    if (last is not { } l || DateTime.Now - l.At > TimeSpan.FromSeconds(15)) continue;
+                    if (DateTime.Now - gatewayAt > TimeSpan.FromMinutes(1))
+                    {
+                        gateway = FindGateway().Gateway;
+                        gatewayAt = DateTime.Now;
+                    }
+                    var at = DateTime.Now;
+                    var router = gateway is null ? Task.FromResult<int?>(-1) : Probe(gateway);
+                    var net = Probe(internet);
+                    await Task.WhenAll(router, net);
+                    AddProbe(new ProbeSample(at, router.Result, net.Result));
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception) { }   // Netz weg o. Ä.: nächste Runde
+            }
+        });
+    }
+
+    public void StopBackgroundChecks()
+    {
+        background?.Cancel();
+        background = null;
+    }
+
+    /// <summary>Lag-Spitzen der letzten 15 Minuten, älteste zuerst, je mit Ursache.</summary>
+    public IReadOnlyList<LagEvent> LagEvents()
+    {
+        List<PingSample> all;
+        List<ProbeSample> checks;
+        lock (gate)
+        {
+            all = samples.ToList();
+            checks = probes.ToList();
+        }
+        double threshold = SpikeThreshold(all);
+        var events = new List<LagEvent>();
+        DateTime start = default, end = default;
+        int peak = 0;
+        foreach (var s in all)
+        {
+            if (s.Ms < threshold) continue;
+            if (peak > 0 && s.At - end <= TimeSpan.FromSeconds(5))
+            {
+                end = s.At;
+                peak = Math.Max(peak, s.Ms);
+                continue;
+            }
+            if (peak > 0) events.Add(new LagEvent(start, end, peak, Classify(start, end, checks)));
+            start = end = s.At;
+            peak = s.Ms;
+        }
+        if (peak > 0) events.Add(new LagEvent(start, end, peak, Classify(start, end, checks)));
+        return events;
+    }
+
+    /// <summary>Lag-Spitze, die in die Sekunden vor <paramref name="at"/> fällt (für den Todes-Rückblick).</summary>
+    public LagEvent? LagBefore(DateTime at, TimeSpan window) =>
+        LagEvents().LastOrDefault(e => e.End >= at - window && e.Start <= at);
+
+    /// <summary>
+    /// Ursache einer Spitze: Hakte schon der Router (WLAN, Heimnetz)? Sonst das Internet (Anbieter)?
+    /// Waren beide ruhig, lag es auf dem Weg zum Spielserver oder am Server selbst.
+    /// </summary>
+    public static LagCause Classify(DateTime start, DateTime end, IReadOnlyList<ProbeSample> checks)
+    {
+        var during = checks.Where(p => p.At >= start - TimeSpan.FromSeconds(3) && p.At <= end + TimeSpan.FromSeconds(2)).ToList();
+        if (during.Count == 0) return LagCause.Unbekannt;
+
+        static double Baseline(IEnumerable<int?> values, double fallback)
+        {
+            var known = values.Where(v => v is >= 0).Select(v => (double)v!.Value).Order().ToList();
+            return known.Count >= 5 ? known[known.Count / 2] : fallback;
+        }
+        double router = Baseline(checks.Select(p => p.RouterMs), 5);
+        double internet = Baseline(checks.Select(p => p.InternetMs), 25);
+
+        // -1 = Router nicht gemessen (keine Gateway-Adresse), zählt nicht als Verlust
+        if (during.Any(p => p.RouterMs is null || p.RouterMs > router + Math.Max(20, router * 3))) return LagCause.Heimnetz;
+        if (during.Any(p => p.InternetMs is null || p.InternetMs > internet + Math.Max(40, internet))) return LagCause.Anbieter;
+        return LagCause.Spielserver;
+    }
+
+    private static double SpikeThreshold(List<PingSample> all)
+    {
+        if (all.Count < 5) return double.MaxValue;
+        var sorted = all.Select(s => s.Ms).Order().ToList();
+        double median = sorted[sorted.Count / 2];
+        return Math.Max(median * 2, median + 40);
+    }
+
+    private static async Task<int?> PingOnceAsync(IPAddress address)
+    {
+        try
+        {
+            using var ping = new Ping();
+            var reply = await ping.SendPingAsync(address, 800);
+            return reply.Status == IPStatus.Success ? (int)reply.RoundtripTime : null;
+        }
+        catch (Exception e) when (e is PingException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public IPAddress? ServerAddress => (capture as CaptureDevice)?.ServerAddress;
 
     public ConnectionStats Stats(DateTime? now = null)
@@ -74,15 +224,8 @@ public sealed class ConnectionMonitor
             : null;
 
         // Spitze = deutlich über dem üblichen Wert (Median über alles, robust gegen Ausreißer)
-        var spikes = new List<PingSample>();
-        double threshold = double.MaxValue;
-        if (all.Count >= 5)
-        {
-            var sorted = all.Select(s => s.Ms).Order().ToList();
-            double median = sorted[sorted.Count / 2];
-            threshold = Math.Max(median * 2, median + 40);
-            spikes = all.Where(s => s.Ms >= threshold).TakeLast(20).ToList();
-        }
+        double threshold = SpikeThreshold(all);
+        var spikes = all.Where(s => s.Ms >= threshold).TakeLast(20).ToList();
 
         var device = capture as CaptureDevice;
         long segments = device?.TcpSegments ?? 0, retrans = device?.TcpRetransmits ?? 0;
