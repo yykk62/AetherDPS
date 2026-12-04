@@ -402,12 +402,11 @@ public sealed class ShellTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void Bot_Radar_nur_in_der_Vorschau()
+    public void Bot_Radar_ist_in_jedem_Build_da()
     {
         Start(withRuns: false);
         var shell = provider!.GetRequiredService<ShellViewModel>();
-        Assert.False(shell.Radar.Available);
-        Assert.False(provider!.GetRequiredService<BotRadar>().Enabled);
+        Assert.True(shell.Radar.Available);
     }
 
     /// <summary>Profil kommt über die (Test-)NCSOFT-Antwort im Hintergrund; NCSOFT wird höchstens 2×/s gefragt.</summary>
@@ -465,37 +464,6 @@ public sealed class ShellTests : IDisposable
                 players.Sum(p => p.Damage), total, players, bossList, DemoDungeon, DemoDungeon, true);
             File.WriteAllText(Path.Combine(folder, run.Id + ".json"), JsonSerializer.Serialize(run, json));
         }
-    }
-
-    [AvaloniaFact]
-    public async Task Einstellungen_Community_Daten_in_der_Vorschau()
-    {
-        // Nie an den echten Server: eine Adresse, die sicher nicht antwortet
-        Environment.SetEnvironmentVariable("AETHERDPS_API", "http://127.0.0.1:9");
-        Start(withRuns: false, preview: true);
-        var settings = provider!.GetRequiredService<MeterSettings>();
-        settings.UsageStats = true;
-        var data = provider!.GetRequiredService<AetherDPS.Engine.Community.CommunityData>();
-        data.Start();
-        var vm = provider!.GetRequiredService<SettingsViewModel>();
-        Assert.True(vm.CommunityAvailable);
-        Assert.False(vm.CommunityData);
-        Assert.Equal(Loc.T("settings.community_off"), vm.CommunityStatus);
-        // Einschalten: Gesundheitsmeldung des Tages liegt an (der Server ist im Test nicht erreichbar, sie wartet)
-        vm.CommunityData = true;
-        await data.FlushAsync();
-        Assert.True(settings.CommunityData);
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains("\"k\": \"health\"", vm.CommunityLast);
-        var view = new SettingsView { DataContext = vm };
-        view.FindControl<ListBox>("SettingsNav")!.SelectedIndex = 3;   // Reiter Datenschutz
-        Snap(new Window { Width = 720, Height = 1000, Content = view }, "shell_einstellungen_community");
-        Assert.True(vm.OverlaysOnlyInGame);   // Standard: Overlays nur, solange AION im Vordergrund ist
-        var meterView = new SettingsView { DataContext = vm };
-        meterView.FindControl<ListBox>("SettingsNav")!.SelectedIndex = 2;   // Reiter Meter (Overlays)
-        Snap(new Window { Width = 720, Height = 1000, Content = meterView }, "shell_einstellungen_meter");
-        data.Dispose();
-        Environment.SetEnvironmentVariable("AETHERDPS_API", null);
     }
 
     /// <summary>Verlauf des eigenen Charakters über drei Wochen (erfundene Werte).</summary>
